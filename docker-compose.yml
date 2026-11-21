@@ -1,0 +1,18 @@
+services:
+  rigongyizhu:
+    build: .
+    image: rigongyizhu:latest
+    container_name: rigongyizhu
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATA_PATH=/data/data.json
+      # 部署在反向代理（nginx/caddy）之后时，把代理网段填进来：
+      # 例：TRUSTED_PROXIES=172.16.0.0/12,127.0.0.1
+      # 未配置时，经同一代理来的请求会按代理来源共同计数（限流更严格但更安全）。
+      # - TRUSTED_PROXIES=172.16.0.0/12
+    volumes:
+      # 搭子房间数据（data.json）持久化在宿主机 ./data 目录，备份即拷贝此目录
+      - ./data:/data
