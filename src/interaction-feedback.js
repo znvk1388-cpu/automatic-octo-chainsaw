@@ -1,4 +1,5 @@
-/* Local feedback for confirmed record updates; this module never changes habit data. */
+/* Local feedback for confirmed record updates; this module never changes habit data.
+   v64.17 · 完成时勾勾按路径描画（stroke draw-in），撤销后清理描边样式。 */
 (function (factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
   else {
@@ -12,18 +13,27 @@
   var media = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function reduced() { return !!(media && media.matches); }
+  function runCleanups(group) {
+    if (!group.cleanups) return;
+    while (group.cleanups.length) {
+      var cleanup = group.cleanups.shift();
+      try { cleanup(); } catch (_) { /* 清理失败不影响记录 */ }
+    }
+  }
   function clear(id) {
     var group = active.get(id);
     if (!group) return;
     active.delete(id);
     group.animations.forEach(function (animation) { animation.cancel(); });
     group.rings.forEach(function (ring) { ring.remove(); });
+    runCleanups(group);
   }
   function cancelAll() { Array.from(active.keys()).forEach(clear); }
   function finish(id, group, animation) {
     group.animations.delete(animation);
     if (group.animations.size) return;
     group.rings.forEach(function (ring) { ring.remove(); });
+    runCleanups(group);
     if (active.get(id) === group) active.delete(id);
   }
   function animate(id, group, element, frames, duration) {
@@ -48,7 +58,7 @@
       return element.dataset.id === id && element.isConnected;
     });
     if (!row) return;
-    var group = {animations: new Set(), rings: []};
+    var group = {animations: new Set(), rings: [], cleanups: []};
     active.set(id, group);
     if (completed) {
       var mark = row.querySelector('.tick svg,.p-tile-done');
@@ -57,6 +67,24 @@
         {transform: 'scale(1.12)', opacity: 1, offset: .55},
         {transform: 'scale(1)', opacity: 1}
       ], 240);
+      /* 勾勾描画：沿勾的路径画出来，而不是整块淡入。只动 strokeDashoffset，
+         结束后清掉内联描边，撤销和再打卡都从干净状态开始。 */
+      var path = row.querySelector('.tick svg path');
+      if (path && typeof path.getTotalLength === 'function') {
+        var len = path.getTotalLength();
+        if (len > 0 && isFinite(len)) {
+          path.style.strokeDasharray = String(len);
+          path.style.strokeDashoffset = String(len);
+          group.cleanups.push(function () {
+            path.style.strokeDasharray = '';
+            path.style.strokeDashoffset = '';
+          });
+          animate(id, group, path, [
+            {strokeDashoffset: len},
+            {strokeDashoffset: 0}
+          ], 280);
+        }
+      }
       var anchor = row.querySelector('.tick,.p-tile-ring');
       if (anchor && typeof anchor.animate === 'function') {
         var ring = doc.createElement('span');
@@ -78,6 +106,7 @@
     }
     if (!group.animations.size) {
       group.rings.forEach(function (ring) { ring.remove(); });
+      runCleanups(group);
       active.delete(id);
     }
   }

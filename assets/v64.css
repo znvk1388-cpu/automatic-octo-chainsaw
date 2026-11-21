@@ -552,3 +552,17 @@ html[data-theme="dark"] {
   .hitem [data-act="habitmenu"],
   #fColor .chip { min-width: 48px; min-height: 48px; }
 }
+
+/* v64.17 · 手感补充：数字脉冲需要能被 transform（inline-block）；
+   勾选描画、数字脉冲、ringBump 都由 JS/WAAPI 播放，减弱动态效果在 JS 里已拦截。 */
+#streakNum, #monthNum, #bestNum, #pPercent { display: inline-block; }
+.sw.rgz-haptic-sw { appearance: none; -webkit-appearance: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.rgz-haptic-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  #streakNum, #monthNum, #bestNum, #pPercent { display: inline; }
+}
+
+/* v64.19 · 状态过渡微调：完成态文字与计数器底色随卡片一起平滑变化；
+   全局 prefers-reduced-motion 兜底（app.css）会把过渡时长压到 .01ms，无需单独处理。 */
+.h-name { transition: color .2s ease; }
+.stepper { transition: background-color .2s ease; }

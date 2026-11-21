@@ -34,7 +34,7 @@ test('server routes deliver the complete app without exposing runtime data', asy
   const page=await request('/');
   assert.equal(page.status,200);
   const scripts=[...page.body.matchAll(/<script defer src="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(scripts,['src/history-engine.js?v=64','src/backup-confirm.js?v=64','src/diary-conflicts.js?v=64','src/notification-routing.js?v=64','src/app.bundle.js?v=64','src/interaction-feedback.js?v=64','src/feature-loading.js?v=64','src/weekly-metrics.js?v=64','src/week-view.js?v=64','src/daily-focus.js?v=64','src/habit-drafts.js?v=64','src/sheet-navigation.js?v=64','src/habit-trash.js?v=64','src/relapse-reason.js?v=64','src/urge-relief.js?v=64']);
+  assert.deepEqual(scripts,['src/history-engine.js?v=64','src/backup-confirm.js?v=64','src/diary-conflicts.js?v=64','src/notification-routing.js?v=64','src/app.bundle.js?v=64','src/interaction-feedback.js?v=64','src/feature-loading.js?v=64','src/weekly-metrics.js?v=64','src/week-view.js?v=64','src/daily-focus.js?v=64','src/habit-drafts.js?v=64','src/sheet-navigation.js?v=64','src/habit-trash.js?v=64','src/relapse-reason.js?v=64','src/urge-relief.js?v=64','src/number-pulse.js?v=64','src/haptics-gate.js?v=64']);
   for(const resource of [...scripts,'assets/v63.css?v=64','assets/v64.css?v=64','assets/icon-192.png','manifest.webmanifest','sw.js']){
     const response=await request('/'+resource);
     assert.equal(response.status,200,resource+' is served');
@@ -42,6 +42,16 @@ test('server routes deliver the complete app without exposing runtime data', asy
   }
   assert.equal((await request('/data.json')).status,404);
   assert.equal((await request('/package.json')).status,404);
+});
+
+test('health endpoint exposes only aggregate status', async () => {
+  const request=startServer();
+  const response=await request('/api/health');
+  assert.equal(response.status,200);
+  const body=JSON.parse(response.body);
+  assert.equal(body.ok,true);
+  assert.equal(typeof body.pairs,'number');
+  assert.ok(!('code' in body)&&!('token' in body)&&!('data' in body));
 });
 
 

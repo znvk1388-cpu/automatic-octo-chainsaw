@@ -7,7 +7,7 @@ function fixture() {
   const animations = [], rings = [], listeners = {};
   function element() {
     return {
-      isConnected:true, dataset:{id:'habit'}, children:[], removed:false,
+      isConnected:true, dataset:{id:'habit'}, children:[], removed:false, style:{},
       setAttribute(name,value){this[name]=value;},
       appendChild(child){this.children.push(child);},
       remove(){this.removed=true;},
@@ -20,23 +20,26 @@ function fixture() {
     };
   }
   const mark=element(),anchor=element(),value=element(),row=element();
-  row.querySelector=selector=>selector.startsWith('.stepper')?value:selector==='.tick,.p-tile-ring'?anchor:mark;
+  const path=element();path.getTotalLength=()=>19.8;
+  row.querySelector=selector=>selector.startsWith('.stepper')?value:selector==='.tick svg path'?path:selector==='.tick,.p-tile-ring'?anchor:mark;
   const doc={hidden:false,querySelectorAll:()=>[row],createElement(){const ring=element();rings.push(ring);return ring;},
     addEventListener(name,handler){(listeners[name]??=[]).push(handler);}};
   const media={matches:false,addEventListener(name,handler){this.changed=handler;}};
   const root={document:doc,matchMedia:()=>media,Store:{commit(){throw Error('Feedback must not write data');}}};
-  return {feedback:createFeedback(root),root,row,mark,anchor,value,animations,rings,listeners,media};
+  return {feedback:createFeedback(root),root,row,mark,anchor,value,path,animations,rings,listeners,media};
 }
 
-test('confirmed completion animates the mark and one decorative ring, then removes it',async()=>{
+test('confirmed completion animates the mark, draws the check, and adds one decorative ring, then cleans up',async()=>{
   const f=fixture();f.feedback.update('habit',true);
-  assert.equal(f.animations.length,2);assert.equal(f.rings.length,1);assert.equal(f.rings[0]['aria-hidden'],'true');
+  assert.equal(f.animations.length,3);assert.equal(f.rings.length,1);assert.equal(f.rings[0]['aria-hidden'],'true');
+  assert.equal(f.path.style.strokeDasharray,'19.8');assert.equal(f.path.style.strokeDashoffset,'19.8');
   for(const animation of f.animations){
     assert.equal(animation.options.fill,'none');
-    for(const frame of animation.frames)assert.ok(Object.keys(frame).every(key=>['transform','opacity','offset'].includes(key)));
+    for(const frame of animation.frames)assert.ok(Object.keys(frame).every(key=>['transform','opacity','offset','strokeDashoffset'].includes(key)));
     animation.finish();
   }
   await Promise.resolve();assert.equal(f.rings[0].removed,true);
+  assert.equal(f.path.style.strokeDasharray,'');assert.equal(f.path.style.strokeDashoffset,'');
 });
 
 test('rapid updates cancel the previous feedback without removing the new ring',async()=>{
@@ -45,6 +48,7 @@ test('rapid updates cancel the previous feedback without removing the new ring',
   assert.ok(first.every(a=>a.cancelled));assert.equal(f.rings[0].removed,true);
   await Promise.resolve();assert.equal(f.rings[1].removed,false);
   f.feedback.cancelAll();assert.equal(f.rings[1].removed,true);
+  assert.equal(f.path.style.strokeDasharray,'');
 });
 
 test('a value update produces one short feedback and no success decoration',()=>{
@@ -58,14 +62,15 @@ test('reduced motion prevents effects and cancels effects when changed at runtim
   assert.equal(f.listeners['rigong:before-render'].length,1);
   f.feedback.update('habit',true);f.media.matches=true;f.media.changed();
   assert.ok(f.animations.every(a=>a.cancelled));assert.equal(f.rings[0].removed,true);
-  f.feedback.update('habit',true);assert.equal(f.animations.length,2);
+  f.feedback.update('habit',true);assert.equal(f.animations.length,3);
 });
 
 test('hidden pages, detached rows, and unavailable animation APIs remain safe',()=>{
   const f=fixture();f.root.document.hidden=true;f.feedback.update('habit',true);assert.equal(f.animations.length,0);
   f.root.document.hidden=false;f.row.isConnected=false;f.feedback.update('habit',true);assert.equal(f.animations.length,0);
-  f.row.isConnected=true;f.mark.animate=undefined;f.anchor.animate=undefined;
+  f.row.isConnected=true;f.mark.animate=undefined;f.anchor.animate=undefined;f.path.animate=undefined;
   assert.doesNotThrow(()=>f.feedback.update('habit',true));assert.equal(f.rings.length,0);
+  assert.equal(f.path.style.strokeDasharray,'');
 });
 
 test('navigation and backgrounding clean up feedback before the next screen',()=>{
