@@ -272,7 +272,9 @@ const zcache = new Map();
 
 /* 只发这几类路径：别的（data.json、package.json、临时文件）一律 404。
  * 白名单比黑名单可靠 —— 搭子的数据文件就躺在同一个目录里，漏一个就是隐私事故。 */
-const ALLOW_FILE = ['/index.html', '/sw.js', '/manifest.webmanifest'];
+const ALLOW_FILE = ['/index.html', '/sw.js', '/manifest.webmanifest',
+  // v64.20：隐私政策、服务条款、关于与更新日志（商店审核要求的可达页面）
+  '/privacy.html', '/terms.html', '/about.html', '/changelog.html'];
 function allowed(rel) {
   if (ALLOW_FILE.indexOf(rel) >= 0) return true;
   return /^\/(assets|src|vendor)\/[A-Za-z0-9._@-]+$/.test(rel);
@@ -318,7 +320,12 @@ function sendFile(req, res, rel) {
     'Referrer-Policy': 'same-origin',
     /* 防点击劫持：应用里「清空全部数据」「撤回共享」都是不可逆操作，
      * 被别人的页面套进 iframe 里点一下就麻烦了。只允许同源嵌套。 */
-    'X-Frame-Options': 'SAMEORIGIN'
+    'X-Frame-Options': 'SAMEORIGIN',
+    /* v64.20：按功能最小化授权。麦克风留给语音打卡与语音备忘录；
+     * 定位只在用户开启天气兜底时才可能用到；摄像头、支付、USB 一律不用。 */
+    'Permissions-Policy': 'camera=(), payment=(), usb=(), browsing-topics=()',
+    /* 部署在 HTTPS 之后生效：一年内只用 HTTPS 访问（HTTP 下浏览器会忽略此头） */
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
   };
   if (CSP && /^text\/html/.test(type)) head['Content-Security-Policy'] = CSP;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }

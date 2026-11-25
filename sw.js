@@ -24,7 +24,7 @@
  *      周统计与今日重点模块，离线使用同一版本。
  */
 const CACHE_PREFIX = 'rigongyizhu-standalone-';
-const VERSION = CACHE_PREFIX + '64.19';
+const VERSION = CACHE_PREFIX + '64.20';
 const APP_BASE = new URL('./', self.location.href);
 // An incomplete new shell must not replace the last working offline version.
 // Cache.addAll writes this group atomically and rejects the installation on failure.
@@ -57,6 +57,7 @@ const REQUIRED = [
   './src/chunk-grow.js?v=64',
   './src/chunk-social.js?v=64',
   './src/chunk-plus.js?v=64',
+  './src/about-link.js?v=64',
 ];
 const OPTIONAL = [
   './manifest.webmanifest',
@@ -64,6 +65,10 @@ const OPTIONAL = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
+  './privacy.html',
+  './terms.html',
+  './about.html',
+  './changelog.html',
   './vendor/cloud-sdk.js?v=64',
 ];
 

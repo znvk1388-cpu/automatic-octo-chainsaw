@@ -34,8 +34,9 @@ test('server routes deliver the complete app without exposing runtime data', asy
   const page=await request('/');
   assert.equal(page.status,200);
   const scripts=[...page.body.matchAll(/<script defer src="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(scripts,['src/history-engine.js?v=64','src/backup-confirm.js?v=64','src/diary-conflicts.js?v=64','src/notification-routing.js?v=64','src/app.bundle.js?v=64','src/interaction-feedback.js?v=64','src/feature-loading.js?v=64','src/weekly-metrics.js?v=64','src/week-view.js?v=64','src/daily-focus.js?v=64','src/habit-drafts.js?v=64','src/sheet-navigation.js?v=64','src/habit-trash.js?v=64','src/relapse-reason.js?v=64','src/urge-relief.js?v=64','src/number-pulse.js?v=64','src/haptics-gate.js?v=64']);
-  for(const resource of [...scripts,'assets/v63.css?v=64','assets/v64.css?v=64','assets/icon-192.png','manifest.webmanifest','sw.js']){
+  assert.deepEqual(scripts,['src/history-engine.js?v=64','src/backup-confirm.js?v=64','src/diary-conflicts.js?v=64','src/notification-routing.js?v=64','src/app.bundle.js?v=64','src/interaction-feedback.js?v=64','src/feature-loading.js?v=64','src/weekly-metrics.js?v=64','src/week-view.js?v=64','src/daily-focus.js?v=64','src/habit-drafts.js?v=64','src/sheet-navigation.js?v=64','src/habit-trash.js?v=64','src/relapse-reason.js?v=64','src/urge-relief.js?v=64','src/number-pulse.js?v=64','src/haptics-gate.js?v=64','src/about-link.js?v=64']);
+  for(const resource of [...scripts,'assets/v63.css?v=64','assets/v64.css?v=64','assets/icon-192.png','manifest.webmanifest','sw.js',
+  'privacy.html','terms.html','about.html','changelog.html']){
     const response=await request('/'+resource);
     assert.equal(response.status,200,resource+' is served');
     assert.ok(response.body.length>0,resource+' is nonempty');
@@ -44,6 +45,38 @@ test('server routes deliver the complete app without exposing runtime data', asy
   assert.equal((await request('/package.json')).status,404);
 });
 
+test('store-required policy pages are served as HTML and link back to the app', async () => {
+  const request=startServer();
+  for(const page of ['privacy.html','terms.html','about.html','changelog.html']){
+    const response=await request('/'+page);
+    assert.equal(response.status,200,page+' is reachable');
+    assert.match(response.headers['Content-Type'],/^text\/html/,page+' is HTML');
+    assert.match(response.body,/<html lang="zh-CN">/,page+' declares its language');
+    assert.ok(response.body.includes('href="./index.html"'),page+' links back to the app');
+    for(const other of ['privacy.html','terms.html','about.html','changelog.html']){
+      if(other!==page) assert.ok(response.body.includes(other),page+' links to '+other);
+    }
+    assert.doesNotMatch(response.body,/token|pairs\s*[:=]/i,page+' carries no runtime data');
+  }
+});
+
+test('documents carry the hardening headers and deny unused device features', async () => {
+  const request=startServer();
+  const page=await request('/');
+  assert.equal(page.headers['Content-Security-Policy'],"script-src 'self' 'unsafe-inline'");
+  assert.equal(page.headers['X-Content-Type-Options'],'nosniff');
+  assert.equal(page.headers['X-Frame-Options'],'SAMEORIGIN');
+  assert.equal(page.headers['Referrer-Policy'],'same-origin');
+  assert.match(page.headers['Strict-Transport-Security'],/^max-age=31536000/,'HSTS is set for HTTPS deployments');
+  const policy=page.headers['Permissions-Policy'];
+  for(const denied of ['camera','payment','usb','browsing-topics']){
+    assert.ok(policy.includes(denied+'=()'),denied+' is not used and therefore denied');
+  }
+  /* 语音打卡需要麦克风、天气兜底可能用到定位：不能一刀切禁掉 */
+  assert.doesNotMatch(policy,/microphone=\(\)/,'microphone stays available for voice check-in');
+  assert.doesNotMatch(policy,/geolocation=\(\)/,'geolocation stays available for the weather fallback');
+});
+
 test('health endpoint exposes only aggregate status', async () => {
   const request=startServer();
   const response=await request('/api/health');

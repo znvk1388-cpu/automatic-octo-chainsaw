@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f6f7fb">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="日拱一卒">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>日拱一卒 · 习惯打卡</title>
@@ -20,6 +21,11 @@
 <meta name="twitter:title" content="日拱一卒 · 习惯打卡">
 <meta name="twitter:description" content="每天勾一下，看得见连续天数与趋势。不注册也能在本机使用，支持离线打卡与可选云同步。">
 <meta name="twitter:image" content="assets/icon-512.png">
+<!-- v64.20：让搜索引擎与助手把它识别为一个应用，而不是普通网页。
+     只写可核实的事实，不写价格与评分（定价见售卖页面，不由页面元数据声明）。 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"日拱一卒","alternateName":"日拱一卒 · 习惯打卡","applicationCategory":"HealthApplication","operatingSystem":"Web","description":"本地优先的习惯打卡应用：习惯排程、计数与时长、日记、回顾统计、番茄钟与待办。不注册也能用，支持离线打卡与可选云同步。","inLanguage":"zh-CN","featureList":["习惯排程与最低剂量","计数与时长记录","日记与回顾统计","番茄钟","待办","离线可用","JSON / CSV / 加密备份"]}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 首帧就把深浅色定下来：否则深色模式下会先闪一下白底，地址栏颜色也对不上（v38 · 外部评审 P0-6）。
      v52 · 报告 P0-3：这段跑在所有 defer 脚本之前，此时 IndexedDB 还没打开，
@@ -70,6 +76,7 @@ if(m)m.setAttribute('content',t==='dark'?'#12141c':'#f6f7fb');
 <script defer src="src/urge-relief.js?v=64"></script>
 <script defer src="src/number-pulse.js?v=64"></script>
 <script defer src="src/haptics-gate.js?v=64"></script>
+<script defer src="src/about-link.js?v=64"></script>
 
 </head>
 <body>

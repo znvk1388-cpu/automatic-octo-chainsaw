@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12141c" media="(prefers-color-scheme: dark)">
+<meta name="description" content="日拱一卒的服务条款：软件按现状提供、数据备份责任、自托管部署说明与搭子房间使用规范。">
+<title>服务条款 · 日拱一卒</title>
+<style>
+:root{color-scheme:light;--bg:#f5f6fa;--card:#fff;--txt:#1b1d26;--txt-2:#5d6779;--txt-3:#5f6478;--line:#e8eaf2;--accent:#3c5bcc}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12141c;--card:#1c202b;--txt:#e9ebf3;--txt-2:#a4aac0;--txt-3:#8b93ab;--line:#2a2f3d;--accent:#8ba4ff}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt)}
+body{font:16px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px 64px}
+header{padding:calc(18px + env(safe-area-inset-top,0px)) 0 6px}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:14.5px;min-height:44px}
+main{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 22px 30px;margin-top:10px}
+h1{font-size:24px;line-height:1.3;margin:0 0 6px}
+.meta{color:var(--txt-3);font-size:13.5px;margin:0 0 22px}
+h2{font-size:17.5px;margin:30px 0 8px}
+h2:first-of-type{margin-top:0}
+p,li{color:var(--txt-2)}
+li{margin:6px 0}
+ul{padding-left:22px;margin:8px 0}
+strong{color:var(--txt)}
+.note{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:14px 0;color:var(--txt-2)}
+footer{color:var(--txt-3);font-size:13px;margin-top:22px;text-align:center}
+footer a{margin:0 8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="back" href="./index.html">← 返回日拱一卒</a></header>
+<main>
+<h1>服务条款</h1>
+<p class="meta">最后更新：2026 年 11 月 25 日 · 适用于日拱一卒 v64.20 及之后版本</p>
+
+<h2>一、这是什么</h2>
+<p>日拱一卒是一款习惯打卡工具，帮助你记录和回顾每天的习惯。它不是医疗服务，不提供诊断或治疗建议；它也不是考勤系统，不提供定位打卡或身份核验。</p>
+
+<h2>二、软件按「现状」提供</h2>
+<p>我们尽力保证应用稳定可靠，但软件难免存在缺陷。<strong>请在使用中养成定期备份的习惯。</strong>对于因设备故障、浏览器数据被清除、误操作或不可抗力导致的数据丢失，我们不承担赔偿责任。应用内提供导出备份、自动备份与云端备份等多种方式，请至少使用其中一种。</p>
+
+<h2>三、数据备份是你的责任</h2>
+<div class="note">打卡记录默认只保存在当前浏览器里。清除浏览器数据、卸载浏览器或更换设备会让这些记录消失——除非你已经导出或同步了备份。</div>
+
+<h2>四、你自己部署（自托管）</h2>
+<p>你可以把日拱一卒部署在自己的服务器上，或委托他人为你部署。此时：</p>
+<ul>
+<li>你是该服务的<strong>运营者</strong>，需要自行遵守所在地法律法规，包括但不限于网站备案、网络安全与个人信息保护的相关要求；</li>
+<li>服务器的费用、安全、备份与维护由你（或你委托的人）负责；</li>
+<li>应用开发者不对你的部署环境、域名、证书或服务器故障负责。</li>
+</ul>
+
+<h2>五、搭子房间使用规范</h2>
+<p>搭子房间会把你填写的<strong>昵称与习惯名</strong>展示给同房间的其他用户。请勿填写违法违规、侵权或侵犯他人隐私的内容。房间数据 90 天无更新会自动清理。</p>
+
+<h2>六、许可</h2>
+<p>本应用由其作者开发并维护。你可以为自己使用而运行本应用；<strong>未经作者书面许可，不得对本应用的代码进行再分发、转售、出租，或去除其中的权利声明</strong>。如需商业授权（源码授权、贴牌、再分发等），请通过页面底部的反馈渠道联系作者。应用内使用的 Phosphor 图标依 MIT 许可证使用，许可全文见发行包内的 <span class="key">assets/PHOSPHOR-LICENSE.txt</span>。</p>
+
+<h2>七、可接受的修改</h2>
+<p>你可以为自己使用而修改本地副本。若你把修改后的版本用于对外提供服务或进行分发，同样需要取得作者的书面许可。</p>
+
+<h2>八、条款变更</h2>
+<p>条款更新时，我们会修改顶部的「最后更新」日期。继续使用应用即表示你接受更新后的条款。</p>
+
+<h2>九、联系</h2>
+<p>商业授权、反馈与问题报告：<a href="https://github.com/znvk1388-cpu/automatic-octo-chainsaw/issues" rel="noopener" target="_blank">问题反馈页</a>。</p>
+</main>
+<footer>
+<a href="./privacy.html">隐私政策</a>·<a href="./about.html">关于</a>·<a href="./changelog.html">更新日志</a>
+</footer>
+</div>
+</body>
+</html>

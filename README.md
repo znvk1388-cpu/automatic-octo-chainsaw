@@ -52,7 +52,9 @@ npm run check
 - 部署指南（宝塔 / systemd 脚本 / Docker）：[deploy/DEPLOY.md](deploy/DEPLOY.md)，一键脚本为 `deploy/install.sh`；
 - 交付验收清单：[deploy/ACCEPTANCE.md](deploy/ACCEPTANCE.md)；部署报告模板：[deploy/REPORT.template.md](deploy/REPORT.template.md)；
 - 服务边界与售后条款模板：[deploy/SERVICE-TERMS.md](deploy/SERVICE-TERMS.md)（价格等商务字段在下单页填写，仓库文档不含价格）；
-- 构建与离线缓存更新为 64.19（`/api/health` 健康检查、每日备份定时器与 `deploy/verify.sh` 自动验收）。
+- 构建与离线缓存更新为 64.20（`/api/health` 健康检查、每日备份定时器与 `deploy/verify.sh` 自动验收）。
+- 新增应用内可达的 **隐私政策 / 服务条款 / 关于 / 更新日志** 页面（`privacy.html` / `terms.html` / `about.html` / `changelog.html`，离线可用），入口在「我的 → 关于与反馈」——这是各应用商店审核的共性要求。
+- 安全响应头补齐：`Permissions-Policy`（禁用摄像头/支付/USB，保留语音打卡所需的麦克风与天气兜底所需的定位）与 HSTS；`manifest` 补分类/语言/描述元数据，并带 JSON-LD 结构化数据（只写事实，不声明价格）。
 
 ## 反向代理部署
 
