@@ -20,11 +20,12 @@
  * v62：细节顺一点（按钮不再断字 / 模板包不再裁字 / 深色层次拉开 /
  *      窄屏计数器不被压扁 / 「更多功能」补齐 8 个工具）。
  * v64：破戒后可记触发原因；戒断习惯可先撑 90 秒再决定。
+ * v64.21：保护券盾牌上连续条；里程碑记达成日期；J/K 切日；打卡后可直达日记。
  * v63：核心资源完整才安装新版；缓存清理限于本应用；支持独立历史、
  *      周统计与今日重点模块，离线使用同一版本。
  */
 const CACHE_PREFIX = 'rigongyizhu-standalone-';
-const VERSION = CACHE_PREFIX + '64.20';
+const VERSION = CACHE_PREFIX + '64.21';
 const APP_BASE = new URL('./', self.location.href);
 // An incomplete new shell must not replace the last working offline version.
 // Cache.addAll writes this group atomically and rejects the installation on failure.

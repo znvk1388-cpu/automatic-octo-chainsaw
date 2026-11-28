@@ -566,3 +566,8 @@ html[data-theme="dark"] {
    全局 prefers-reduced-motion 兜底（app.css）会把过渡时长压到 .01ms，无需单独处理。 */
 .h-name { transition: color .2s ease; }
 .stepper { transition: background-color .2s ease; }
+
+/* v64.21 · 保护券前台化与里程碑日期：连续天数旁的盾牌角标、阶梯卡片上的达成日期。
+   两者都是纯展示，不参与交互；字号走相对量，色用既有变量。 */
+.rg-shield { display: inline-block; margin-left: 6px; font-size: .82em; font-weight: 600; vertical-align: 1px; }
+.ld-d { font-size: 11px; color: var(--txt-3); margin-top: 2px; }
