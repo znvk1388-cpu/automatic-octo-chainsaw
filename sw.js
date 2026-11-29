@@ -21,11 +21,12 @@
  *      窄屏计数器不被压扁 / 「更多功能」补齐 8 个工具）。
  * v64：破戒后可记触发原因；戒断习惯可先撑 90 秒再决定。
  * v64.21：保护券盾牌上连续条；里程碑记达成日期；J/K 切日；打卡后可直达日记。
+ * v64.22：习惯菜单可生成单习惯分享卡；回顾页新增重启韧性；距纪录提示。
  * v63：核心资源完整才安装新版；缓存清理限于本应用；支持独立历史、
  *      周统计与今日重点模块，离线使用同一版本。
  */
 const CACHE_PREFIX = 'rigongyizhu-standalone-';
-const VERSION = CACHE_PREFIX + '64.21';
+const VERSION = CACHE_PREFIX + '64.22';
 const APP_BASE = new URL('./', self.location.href);
 // An incomplete new shell must not replace the last working offline version.
 // Cache.addAll writes this group atomically and rejects the installation on failure.
@@ -45,6 +46,7 @@ const REQUIRED = [
   './src/interaction-feedback.js?v=64',
   './src/number-pulse.js?v=64',
   './src/haptics-gate.js?v=64',
+  './src/habit-card.js?v=64',
   './src/feature-loading.js?v=64',
   './src/weekly-metrics.js?v=64',
   './src/week-view.js?v=64',

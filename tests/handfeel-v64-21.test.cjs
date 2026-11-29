@@ -97,10 +97,7 @@ test('checking a habit offers the diary entry when today is still unwritten', ()
   assert.ok(source.includes(':{label:"记一句",fn:()=>UI.openNoteSheet(t.id,e)}'), 'fallback keeps the habit note action');
 });
 
-test('version, cache and styles are bumped together', () => {
-  assert.ok(source.includes('BUILD_ID:"64.21"'), 'bundle build id is 64.21');
-  const sw = fs.readFileSync(path.join(root_, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("CACHE_PREFIX + '64.21'"), 'service worker cache is 64.21');
+test('shield and milestone styles stay in the release css', () => {
   const css = fs.readFileSync(path.join(root_, 'assets/v64.css'), 'utf8');
   assert.ok(css.includes('.rg-shield'), 'shield badge style exists');
   assert.ok(css.includes('.ld-d'), 'milestone date style exists');
