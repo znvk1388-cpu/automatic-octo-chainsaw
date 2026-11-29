@@ -86,15 +86,15 @@ test('frozen and skipped days surface on their cells without changing counts', (
   assert.equal(m.cells.find(c => c.date === '2026-11-26').done, false);
 });
 
-test('sheet HTML offers saving, in-app sharing only when supported, and stays local', () => {
+test('sheet HTML hides system sharing until a PNG is ready', () => {
   const f = fixture();
   const html = f.card.sheetHtml(f.card.buildModel('habit'));
   assert.match(html, /rg-hcard-canvas/);
   assert.match(html, /data-rg-hact="save"/);
   assert.match(html, /保存图片/);
   assert.doesNotMatch(html, /系统分享/, 'no share button without navigator.share');
-  const shareable = fixture({ navigator: { share() {} } });
-  assert.match(shareable.card.sheetHtml(shareable.card.buildModel('habit')), /系统分享/);
+  const shareable = fixture({ navigator: { share() {}, canShare() { return true; } } });
+  assert.match(shareable.card.sheetHtml(shareable.card.buildModel('habit')), /data-rg-hact="share" style="display:none"/);
 });
 
 test('resolveColor passes hex through and falls back to the accent for var() colors', () => {
@@ -124,4 +124,14 @@ test('tapping a non-matching target leaves the sheet alone', () => {
   f.card.install();
   f.handlers.click({ target: { closest() { return null; } }, preventDefault() {} });
   assert.equal(f.sheetCalls.length, 0);
+});
+
+test('weekly card uses weeks and does not print a 0% rate for an unscheduled period', () => {
+  const f = fixture({item: {schedule: {type: 'timesPerWeek', n: 3}}});
+  f.root.Engine.streakUnit = () => '周';
+  f.root.Engine.dueDaysOf = () => 0;
+  const model = f.card.buildModel('habit');
+  assert.equal(model.unit, '周');
+  assert.equal(model.rate30, null);
+  assert.match(f.card.sheetHtml(model), /连续 5 周，历史最佳 9 周/);
 });

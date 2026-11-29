@@ -10,6 +10,8 @@
   'use strict';
   var CANVAS_W = 640, CANVAS_H = 760, GRID_COLS = 10, GRID_DAYS = 60;
 
+  var prepared = new WeakMap();
+
   function U() { return root.U; }
   function esc(v) { return U().esc(v == null ? '' : v); }
   function state() { return root.Store && root.Store.s; }
@@ -49,11 +51,15 @@
     var streak = 0, best = 0, rate30 = null;
     try { streak = Engine.streakOf(it.id, today) || 0; } catch (_) { }
     try { best = Engine.bestStreak(it.id) || 0; } catch (_) { }
-    try { rate30 = typeof Engine.itemRate === 'function' ? Engine.itemRate(it.id, 30) : null; } catch (_) { }
+    var unit = Engine.streakUnit ? Engine.streakUnit(it) : '天';
+    try {
+      if (Engine.itemRate && (!Engine.dueDaysOf || Engine.dueDaysOf(it.id, 30) > 0)) rate30 = Engine.itemRate(it.id, 30);
+    } catch (_) { }
     return {
       id: id,
       name: String(it.name || ''),
       color: String(it.color || '').trim() || '',
+      unit: unit,
       streak: streak,
       best: Math.max(best, streak),
       rate30: rate30 == null ? null : Math.max(0, Math.min(100, Math.round(Number(rate30) || 0))),
@@ -131,7 +137,7 @@
       ctx.fillText('这个习惯，你坚持到了今天', 56, 92);
       ctx.fillStyle = p.txt;
       ctx.font = 'bold 40px sans-serif';
-      ctx.fillText(model.name.slice(0, 16), 56, 146);
+      ctx.fillText(model.name, 56, 146, w - 112);
       ctx.fillStyle = habitColor;
       ctx.font = 'bold 88px sans-serif';
       var streakText = String(model.streak);
@@ -139,18 +145,18 @@
       var streakW = ctx.measureText(streakText).width;
       ctx.fillStyle = p.txt;
       ctx.font = '26px sans-serif';
-      ctx.fillText('连续天数', 56 + streakW + 14, 250);
+      ctx.fillText('连续' + model.unit + '数', 56 + streakW + 14, 250);
       var statsY = 300;
       ctx.fillStyle = p.muted;
       ctx.font = '22px sans-serif';
       ctx.fillText('历史最佳', 56, statsY);
-      ctx.fillText('近 30 天', 260, statsY);
-      ctx.fillText('已记录', 404, statsY);
+      ctx.fillText(model.unit === '周' ? '近 5 周达成率' : '近 30 天完成率', 240, statsY);
+      ctx.fillText('近 60 天完成', 440, statsY);
       ctx.fillStyle = p.txt;
       ctx.font = 'bold 28px sans-serif';
-      ctx.fillText(model.best + ' 天', 56, statsY + 38);
-      ctx.fillText(model.rate30 == null ? '—' : model.rate30 + '%', 260, statsY + 38);
-      ctx.fillText(U().prettyDate(model.start), 404, statsY + 38);
+      ctx.fillText(model.best + ' ' + model.unit, 56, statsY + 38);
+      ctx.fillText(model.rate30 == null ? '—' : model.rate30 + '%', 240, statsY + 38);
+      ctx.fillText(model.cells.filter(function (cell) { return cell.done; }).length + ' 天', 440, statsY + 38);
       /* 格子网格：一列一周太密，这里 10 列 × 6 行铺 60 天 */
       var cell = 40, gap = 8, gridX = 56, gridY = 396;
       model.cells.forEach(function (cellInfo, index) {
@@ -190,13 +196,13 @@
   }
 
   function sheetHtml(model) {
-    var shareable = !!(root.navigator && typeof root.navigator.share === 'function');
+    var shareable = root.navigator && typeof root.navigator.share === 'function' && typeof root.navigator.canShare === 'function';
     return '<div class="rg-hcard">' +
       '<canvas id="rgHcardCanvas" class="rg-hcard-canvas" width="' + CANVAS_W + '" height="' + CANVAS_H + '" role="img" aria-label="' +
-      esc(model.name + '的坚持卡片：连续 ' + model.streak + ' 天，历史最佳 ' + model.best + ' 天') + '"></canvas>' +
+      esc(model.name + '的坚持卡片：连续 ' + model.streak + ' ' + model.unit + '，历史最佳 ' + model.best + ' ' + model.unit) + '"></canvas>' +
       '<div class="row" style="margin-top:12px">' +
-      '<button type="button" class="btn block" data-rg-hact="save">保存图片</button>' +
-      (shareable ? '<button type="button" class="btn ghost block" data-rg-hact="share">系统分享</button>' : '') +
+      '<button type="button" class="btn block" data-rg-hact="save" disabled>保存图片</button>' +
+      (shareable ? '<button type="button" class="btn ghost block" data-rg-hact="share" style="display:none">系统分享</button>' : '') +
       '</div>' +
       '<p class="muted" style="margin-top:8px;font-size:12px">图片在你自己的设备上生成，不经过任何服务器。</p>' +
       '</div>';
@@ -215,41 +221,56 @@
   }
 
   function download() {
-    var canvas = canvasOf();
-    if (!canvas) return;
-    var model = buildModel(canvas.getAttribute('data-habit-id'));
-    if (!model) return;
-    var name = '习惯卡-' + model.name.slice(0, 20) + '-' + model.end + '.png';
-    var finish = function (blob) {
-      if (!blob) { if (root.U) root.U.toast('图片没画出来，稍等一下再试'); return; }
-      var url = URL.createObjectURL(blob);
-      var a = root.document.createElement('a');
-      a.href = url; a.download = name;
-      root.document.body.appendChild(a);
-      a.click();
-      setTimeout(function () {
-        URL.revokeObjectURL(url);
-        if (a.parentNode) a.parentNode.removeChild(a);
-      }, 600);
-      if (root.U) root.U.toast('已保存 ' + name);
-    };
-    if (typeof canvas.toBlob === 'function') canvas.toBlob(finish, 'image/png');
-    else if (root.U) root.U.toast('这个浏览器不支持导出图片');
+    var image = prepared.get(canvasOf());
+    if (!image) return;
+    var url = root.URL.createObjectURL(image.blob);
+    var link = root.document.createElement('a');
+    link.href = url;
+    link.download = image.name;
+    root.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { root.URL.revokeObjectURL(url); }, 1500);
   }
 
   function share() {
-    var canvas = canvasOf();
-    if (!canvas || !root.navigator || typeof root.navigator.share !== 'function') return;
-    if (typeof canvas.toBlob !== 'function') return;
-    canvas.toBlob(function (blob) {
-      if (!blob) return;
-      var model = buildModel(canvas.getAttribute('data-habit-id'));
-      var file = null;
-      try { file = new File([blob], 'habit-card.png', { type: 'image/png' }); } catch (_) { }
-      var payload = { title: '日拱一卒', text: model ? '「' + model.name + '」连续 ' + model.streak + ' 天' : '日拱一卒' };
-      if (file && root.navigator.canShare && root.navigator.canShare({ files: [file] })) payload.files = [file];
-      root.navigator.share(payload).catch(function () { /* 用户取消不算失败 */ });
-    }, 'image/png');
+    var image = prepared.get(canvasOf());
+    if (!image || !image.file) return;
+    function failed(error) {
+      if (!error || error.name !== 'AbortError') U().toast('系统分享未完成，可以先保存图片');
+    }
+    try {
+      root.navigator.share({ files: [image.file], title: '日拱一卒' }).catch(failed);
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  function prepareImage(canvas, model) {
+    if (canvas !== canvasOf() || !canvas.isConnected) return;
+    function failed() { U().toast('图片生成失败，请关闭卡片后重试'); }
+    if (!draw(canvas, model) || typeof canvas.toBlob !== 'function') { failed(); return; }
+    try {
+      canvas.toBlob(function (blob) {
+        if (canvas !== canvasOf() || !canvas.isConnected) return;
+        if (!blob) { failed(); return; }
+        var name = '习惯卡-' + model.name.slice(0, 20) + '-' + model.end + '.png';
+        var card = canvas.parentElement;
+        var shareButton = card.querySelector('[data-rg-hact="share"]');
+        var image = { blob: blob, name: name, file: null };
+        if (shareButton) {
+          try {
+            var file = new root.File([blob], name, { type: 'image/png' });
+            if (root.navigator.canShare({ files: [file] })) {
+              image.file = file;
+              shareButton.style.display = '';
+            }
+          } catch (_) { /* 保存图片仍然可用 */ }
+        }
+        prepared.set(canvas, image);
+        card.querySelector('[data-rg-hact="save"]').disabled = false;
+      }, 'image/png');
+    } catch (_) { failed(); }
   }
 
   function open(id) {
@@ -257,10 +278,12 @@
     if (!model || !root.UI || typeof root.UI.sheet !== 'function') return false;
     root.UI.sheet('分享坚持卡', sheetHtml(model));
     var canvas = canvasOf();
-    if (canvas) canvas.setAttribute('data-habit-id', id);
-    var paintNow = function () { paint(); };
-    if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(paintNow);
-    else setTimeout(paintNow, 16);
+    if (canvas) {
+      canvas.setAttribute('data-habit-id', id);
+      var render = function () { prepareImage(canvas, model); };
+      if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(render);
+      else setTimeout(render, 16);
+    }
     return true;
   }
 

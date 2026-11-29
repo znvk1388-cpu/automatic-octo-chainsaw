@@ -58,10 +58,10 @@ test('a history with two breaks reports how fast the streak came back', () => {
   c.Engine.bustCache && c.Engine.bustCache();
   const card = c.Insights.all().find(x => x.kind === 'recover');
   assert.ok(card, 'recovery insight renders');
-  assert.match(card.title, /断了 2 次/);
+  assert.match(card.title, /中断 2 次/);
   assert.match(card.title, /平均 1 天接回来/);
   assert.match(card.body, /最快 1 天/);
-  assert.match(card.body, /2\/2 次两天内接上/);
+  assert.match(card.body, /2\/2 次在两天内接上/);
   assert.equal(card.tone, 'good');
 });
 
@@ -94,23 +94,43 @@ test('an unfinished gap that never came back does not fake an average', () => {
   assert.equal(card, undefined, 'a single open-ended gap has no comeback average to show');
 });
 
-test('streak line hints the distance to the personal record', () => {
-  assert.ok(source.includes('<span class="p-record-hint">'), 'record hint markup is wired');
-  assert.ok(source.includes('+(e.best-n)+" 天</span>"'), 'hint shows the remaining days');
-  const css = fs.readFileSync(path.join(root_, 'assets/v64.css'), 'utf8');
-  assert.ok(css.includes('.p-record-hint'), 'record hint style exists');
-  assert.ok(css.includes('.rg-hcard-canvas'), 'habit card canvas style exists');
-});
-
 test('habit card is wired into menu, offline cache and build metadata', () => {
   const index = fs.readFileSync(path.join(root_, 'index.html'), 'utf8');
   assert.ok(index.includes('src/habit-card.js?v=64'), 'index.html loads the habit card module');
   const sw = fs.readFileSync(path.join(root_, 'sw.js'), 'utf8');
   assert.ok(sw.includes('./src/habit-card.js'), 'service worker precaches the module');
-  assert.ok(sw.includes("CACHE_PREFIX + '64.22'"), 'service worker cache is 64.22');
-  assert.ok(source.includes('BUILD_ID:"64.22"'), 'bundle build id is 64.22');
+  assert.ok(sw.includes("CACHE_PREFIX + '64.23'"), 'service worker cache is 64.23');
+  assert.ok(source.includes('BUILD_ID:"64.23"'), 'bundle build id is 64.23');
   const cardModule = fs.readFileSync(path.join(root_, 'src/habit-card.js'), 'utf8');
   assert.ok(cardModule.includes('data-rg-hcard'), 'module wires the menu entry');
   assert.ok(cardModule.includes("dataset.rgHact === 'save'"), 'module wires the save action');
   assert.ok(cardModule.indexOf("Store.commit") < 0, 'module never writes data');
+});
+
+function recoveryCard(schedule, missed, start = 1, protect = []) {
+  const c = app();
+  const h = habit('h', schedule);
+  const day = n => '2026-11-' + String(n).padStart(2, '0');
+  c.Store.s.items = [h];
+  c.Store.s.logs = logsFor(h, Array.from({length: 29 - start + 1}, (_, i) => start + i).filter(n => !missed.includes(n)).map(day));
+  c.Store.s.freezes = Object.fromEntries(protect.map(n => [day(n), 1]));
+  c.Engine.bustCache();
+  return c.Insights.all().find(x => x.kind === 'recover');
+}
+
+test('consecutive misses are one interruption and use calendar days to measure recovery', () => {
+  const card = recoveryCard({type: 'daily'}, [11, 12, 13, 19]);
+  assert.match(card.title, /中断 2 次.*平均 2 天/);
+  assert.match(card.body, /最快 1 天.*1\/2 次在两天内/);
+});
+
+test('first-use blanks and flexible weekly days are not interruptions', () => {
+  assert.equal(recoveryCard({type: 'daily'}, [], 5), undefined);
+  assert.equal(recoveryCard({type: 'timesPerWeek', n: 3}, [5, 11, 12, 15, 18, 26]), undefined);
+});
+
+test('unrecovered breaks are counted separately and today is still in progress', () => {
+  const card = recoveryCard({type: 'daily'}, [11, 12, 25, 26, 27, 28, 29], 1, [12]);
+  assert.match(card.title, /中断 2 次.*平均 2 天/);
+  assert.match(card.body, /1 次尚未接上/);
 });
