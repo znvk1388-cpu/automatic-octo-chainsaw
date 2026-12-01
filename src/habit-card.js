@@ -52,6 +52,7 @@
     try { streak = Engine.streakOf(it.id, today) || 0; } catch (_) { }
     try { best = Engine.bestStreak(it.id) || 0; } catch (_) { }
     var unit = Engine.streakUnit ? Engine.streakUnit(it) : '天';
+    var rolling = Engine.isRolling ? Engine.isRolling(it, today) : it.schedule?.type === 'rolling';
     try {
       if (Engine.itemRate && (!Engine.dueDaysOf || Engine.dueDaysOf(it.id, 30) > 0)) rate30 = Engine.itemRate(it.id, 30);
     } catch (_) { }
@@ -60,6 +61,7 @@
       name: String(it.name || ''),
       color: String(it.color || '').trim() || '',
       unit: unit,
+      rolling: rolling,
       streak: streak,
       best: Math.max(best, streak),
       rate30: rate30 == null ? null : Math.max(0, Math.min(100, Math.round(Number(rate30) || 0))),
@@ -145,12 +147,13 @@
       var streakW = ctx.measureText(streakText).width;
       ctx.fillStyle = p.txt;
       ctx.font = '26px sans-serif';
-      ctx.fillText('连续' + model.unit + '数', 56 + streakW + 14, 250);
+      ctx.fillText(model.rolling ? '连续达标天数' : '连续' + model.unit + '数', 56 + streakW + 14, 250);
       var statsY = 300;
       ctx.fillStyle = p.muted;
       ctx.font = '22px sans-serif';
-      ctx.fillText('历史最佳', 56, statsY);
-      ctx.fillText(model.unit === '周' ? '近 5 周达成率' : '近 30 天完成率', 240, statsY);
+      ctx.fillText(model.rolling ? '最长连续达标' : '历史最佳', 56, statsY);
+      var rateLabel = model.rolling ? '近 30 天窗口达成率' : model.unit === '周' ? '近 5 周达成率' : '近 30 天完成率';
+      ctx.fillText(rateLabel, 240, statsY, 176);
       ctx.fillText('近 60 天完成', 440, statsY);
       ctx.fillStyle = p.txt;
       ctx.font = 'bold 28px sans-serif';
@@ -199,7 +202,7 @@
     var shareable = root.navigator && typeof root.navigator.share === 'function' && typeof root.navigator.canShare === 'function';
     return '<div class="rg-hcard">' +
       '<canvas id="rgHcardCanvas" class="rg-hcard-canvas" width="' + CANVAS_W + '" height="' + CANVAS_H + '" role="img" aria-label="' +
-      esc(model.name + '的坚持卡片：连续 ' + model.streak + ' ' + model.unit + '，历史最佳 ' + model.best + ' ' + model.unit) + '"></canvas>' +
+      esc(model.name + '的坚持卡片：' + (model.rolling ? '连续达标 ' : '连续 ') + model.streak + ' ' + model.unit + '，历史最佳 ' + model.best + ' ' + model.unit) + '"></canvas>' +
       '<div class="row" style="margin-top:12px">' +
       '<button type="button" class="btn block" data-rg-hact="save" disabled>保存图片</button>' +
       (shareable ? '<button type="button" class="btn ghost block" data-rg-hact="share" style="display:none">系统分享</button>' : '') +

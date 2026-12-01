@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 
 const SHIPPED = [
   'src/app.bundle.js', 'src/chunk-diary.js', 'src/chunk-grow.js', 'src/chunk-social.js', 'src/chunk-plus.js',
-  'src/history-engine.js', 'src/weekly-metrics.js', 'src/daily-focus.js', 'src/week-view.js', 'src/habit-trash.js',
+  'src/history-engine.js', 'src/rolling-schedule.js', 'src/weekly-metrics.js', 'src/daily-focus.js', 'src/week-view.js', 'src/habit-trash.js',
   'src/habit-drafts.js', 'src/relapse-reason.js', 'src/urge-relief.js', 'src/backup-confirm.js',
   'src/diary-conflicts.js', 'src/notification-routing.js', 'src/feature-loading.js', 'src/interaction-feedback.js',
   'src/sheet-navigation.js', 'sw.js'

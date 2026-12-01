@@ -26,7 +26,7 @@
  *      周统计与今日重点模块，离线使用同一版本。
  */
 const CACHE_PREFIX = 'rigongyizhu-standalone-';
-const VERSION = CACHE_PREFIX + '64.23';
+const VERSION = CACHE_PREFIX + '64.24';
 const APP_BASE = new URL('./', self.location.href);
 // An incomplete new shell must not replace the last working offline version.
 // Cache.addAll writes this group atomically and rejects the installation on failure.
@@ -48,6 +48,7 @@ const REQUIRED = [
   './src/haptics-gate.js?v=64',
   './src/habit-card.js?v=64',
   './src/feature-loading.js?v=64',
+  './src/rolling-schedule.js?v=64',
   './src/weekly-metrics.js?v=64',
   './src/week-view.js?v=64',
   './src/daily-focus.js?v=64',

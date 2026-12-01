@@ -573,5 +573,6 @@ html[data-theme="dark"] {
 .ld-d { font-size: 11px; color: var(--txt-3); margin-top: 2px; }
 
 /* v64.22 · 距纪录提示与分享坚持卡：一行轻提示 + 本地生成的图片卡。 */
+.p-tile-rolling { color: var(--txt-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .p-record-hint { margin: 0 0 6px; color: var(--accent); font-weight: 600; font-size: 12.5px; overflow-wrap: anywhere; }
 .rg-hcard-canvas { width: 100%; max-width: 320px; display: block; margin: 0 auto; border-radius: 14px; box-shadow: var(--sh-1); background: var(--bg-2); }

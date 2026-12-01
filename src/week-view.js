@@ -22,7 +22,7 @@
     if (!engine.isDue(item, day)) return 'unscheduled';
     if (freezes[day]) return 'protected';
     if (engine.isRestDay(item, day)) return 'rest';
-    if (plan.schedule?.type === 'timesPerWeek') return 'flexible';
+    if (plan.schedule?.type === 'timesPerWeek' || plan.schedule?.type === 'rolling') return 'flexible';
     return day === today ? 'today' : 'miss';
   }
 
@@ -34,12 +34,19 @@
     const freezes = Store.s.freezes || {};
     const elapsedDays = days.filter(day => day <= today).reverse();
     const rows = Engine.sorted().map(item => {
-      const weeklyDay = elapsedDays.find(day =>
-        Engine.itemAtDate(item, day).schedule?.type === 'timesPerWeek');
+      const goalDay = elapsedDays.find(day => {
+        const type = Engine.itemAtDate(item, day).schedule?.type;
+        return type === 'timesPerWeek' || type === 'rolling';
+      });
+      const goalType = goalDay && Engine.itemAtDate(item, goalDay).schedule?.type;
+      let goal = null;
+      if (goalType === 'rolling') goal = Engine.rollingProgress?.(item, goalDay) || null;
+      else if (goalType === 'timesPerWeek') goal = Engine.weekProgress(item, goalDay);
       return {
         name: item.name,
-        goal: weeklyDay ? Engine.weekProgress(item, weeklyDay) : null,
-        historicalGoal: Boolean(weeklyDay && weeklyDay !== today),
+        goal,
+        goalType,
+        historicalGoal: Boolean(goalDay && goalDay !== today),
         states: days.map(day => stateFor(item, day, today, freezes)),
       };
     });
@@ -62,8 +69,15 @@
     }).join('');
 
     const rows = week.rows.map(row => {
-      const goal = row.goal && row.goal.target
-        ? '<span class="rg-week-goal">' + (row.historicalGoal ? '周频 ' : '本周 ') + row.goal.done + '/' + row.goal.target + ' 次</span>' : '';
+      let goal = '';
+      if (row.goal?.target) {
+        let label = row.historicalGoal ? '周频 ' : '本周 ';
+        if (row.goalType === 'rolling') {
+          label = (row.historicalGoal ? '截至 ' + shortDate(row.goal.to) + ' · ' : '') +
+            '近 ' + row.goal.days + ' 天 ';
+        }
+        goal = '<span class="rg-week-goal">' + U.esc(label) + row.goal.done + '/' + row.goal.target + ' 次</span>';
+      }
       const states = row.states.map((state, index) =>
         '<span class="rg-week-state ' + state + '"><span aria-hidden="true">' + labels[state] +
         '</span><span class="rg-week-sr">' + U.esc(U.prettyDate(week.days[index]) + ' ' + labels[state]) +

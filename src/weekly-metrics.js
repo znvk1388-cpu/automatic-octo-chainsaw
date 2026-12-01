@@ -1,4 +1,4 @@
-/* Calendar-week goal metrics. Load after history-engine.js and app.bundle.js.
+/* Calendar-week and rolling goal metrics. Load after history-engine.js and app.bundle.js.
  * Daily completion counts elapsed dates. A weekly goal is a plan for the whole
  * calendar week (settings.weekStart), capped by the eligible dates in its plan.
  * An unfinished current week does not break the previous weekly streak.
@@ -21,6 +21,58 @@
     function weekly(item, date) {
       var at = resolve(item, date || U.today());
       return !!at && (at.schedule || {}).type === 'timesPerWeek';
+    }
+    function rolling(item, date) {
+      return !!(root.RollingSchedule && root.RollingSchedule.ruleAt(item, date || U.today(), root));
+    }
+    E.isRolling = rolling;
+    E.rollingProgress = function (item, date) {
+      date = date || U.today();
+      if (!rolling(item, date)) return null;
+      return E.memo('rolling:progress:' + item.id + ':' + date + ':' + U.today(), function () {
+        return root.RollingSchedule.progress(item, date, root);
+      });
+    };
+    E.rollingLabel = function (item, date) {
+      var goal = E.rollingProgress(item, date);
+      if (!goal) return '';
+      var state = goal.ok ? '已达标' : goal.neutral ? '本窗口暂不计入' : '还差 ' + goal.left + ' 次';
+      return '近 ' + goal.days + ' 天 ' + goal.done + '/' + goal.target + ' 次 · ' + state;
+    };
+    function countsRollingWindow(progress, day) {
+      return !!progress && progress.ready && !progress.neutral && (day < U.today() || progress.ok);
+    }
+    function rollingStreak(item, through, best) {
+      var born = E.bornOn(item) || through;
+      var run = 0, longest = 0, previousRule = '';
+      for (var day = through, guard = 0; day >= born && guard < 3650; day = U.shiftYmd(day, -1), guard++) {
+        var progress = E.rollingProgress(item, day);
+        var signature = progress ? progress.days + ':' + progress.target : '';
+        if (!progress || (previousRule && signature !== previousRule)) {
+          if (!best) break;
+          run = 0;
+        }
+        previousRule = signature;
+        if (!countsRollingWindow(progress, day)) {
+          // Today's unfinished window and protected days don't end a streak.
+          if (!best && progress && !progress.ready && !progress.neutral) break;
+          continue;
+        }
+        if (!progress.ok) {
+          if (!best) break;
+          run = 0;
+          continue;
+        }
+        run++;
+        longest = Math.max(longest, run);
+      }
+      return best ? longest : run;
+    }
+    function rollingLookback(item, days) {
+      var today = U.today();
+      var span = Math.max(1, Math.min(3650, Number(days) || 30));
+      var rate = itemRange(item, U.shiftYmd(today, 1 - span), today);
+      return {done: rate.rollingDone || 0, total: rate.rollingTotal || 0, pct: percent(rate.rollingDone, rate.rollingTotal), windows: true};
     }
     function items() { return ((S.s || {}).items || []).filter(function (item) { return item && !item.deleted; }); }
     function find(id) { return items().find(function (item) { return item.id === id; }); }
@@ -61,8 +113,19 @@
     function itemRange(item, from, through) {
       through = min(through, U.today());
       var done = 0, total = 0, actual = 0, periods = 0, elapsedDays = 0, buckets = {};
+      var rollingDone = 0, rollingTotal = 0, hasRolling = false;
       if (!item || through < from) return {done: 0, total: 0, actualDone: 0, pct: 0, periods: 0, days: 0};
       dates(from, through, function (day) {
+        if (rolling(item, day)) {
+          hasRolling = true;
+          if (E.isDue(item, day) && !E.isSkipped(day, item.id) && E.isDone(item, day)) actual++;
+          var progress = E.rollingProgress(item, day);
+          if (countsRollingWindow(progress, day)) {
+            rollingTotal++;
+            if (progress.ok) rollingDone++;
+          }
+          return;
+        }
         if (weekly(item, day)) { buckets[U.weekStartOf(day)] = true; return; }
         if (!eligible(item, day)) return;
         total++; elapsedDays++;
@@ -76,7 +139,9 @@
         done += Math.min(part.done, part.target); total += part.target;
         actual += part.done; elapsedDays += part.alive;
       });
-      return {done: done, total: total, actualDone: actual, pct: percent(done, total), periods: periods, days: elapsedDays};
+      var result = {done: done, total: total, actualDone: actual, pct: percent(done, total), periods: periods, days: elapsedDays};
+      if (hasRolling) Object.assign(result, {rollingDone: rollingDone, rollingTotal: rollingTotal});
+      return result;
     }
 
     function periodRate(from, through, selected) {
@@ -134,11 +199,13 @@
     }
     E.streakOf = function (id, date) {
       var item = find(id), through = min(date || U.today(), U.today());
+      if (item && rolling(item, through)) return E.memo('rolling:streak:' + id + ':' + through + ':' + U.today(), function () { return rollingStreak(item, through, false); });
       if (!item || !weekly(item, through)) return original.streakOf.apply(E, arguments);
       return E.memo('weekly63:streak:' + id + ':' + through + ':' + U.weekStart(), function () { return weeklyStreak(item, through, false); });
     };
     E.bestStreak = function (id) {
       var item = find(id), today = U.today();
+      if (item && rolling(item, today)) return E.memo('rolling:best:' + id + ':' + today, function () { return rollingStreak(item, today, true); });
       if (!item || !weekly(item, today)) return original.bestStreak.apply(E, arguments);
       return E.memo('weekly63:best:' + id + ':' + today + ':' + U.weekStart(), function () { return weeklyStreak(item, today, true); });
     };
@@ -152,20 +219,28 @@
     }
     E.itemRate = function (id, days) {
       var item = find(id);
+      if (item && rolling(item)) return rollingLookback(item, days).pct;
       return item && weekly(item) ? weeklyLookback(item, days).pct : original.itemRate.apply(E, arguments);
     };
     E.dueDaysOf = function (id, days) {
       var item = find(id);
+      if (item && rolling(item)) return rollingLookback(item, days).total;
       return item && weekly(item) ? weeklyLookback(item, days).total : original.dueDaysOf.apply(E, arguments);
     };
     E.rateLabel = function (id, days) {
       var item = find(id);
+      if (item && rolling(item)) {
+        var rollingRate = rollingLookback(item, days);
+        return Object.assign(rollingRate, {enough: rollingRate.total > 0, days: rollingRate.total,
+          text: rollingRate.total ? '近 ' + days + ' 天窗口达成率 ' + rollingRate.pct + '%' : '窗口数据积累中'});
+      }
       if (!item || !weekly(item)) return original.rateLabel.apply(E, arguments);
       var rate = weeklyLookback(item, days);
       return {enough: rate.total > 0, days: rate.total, periods: rate.periods, pct: rate.pct, unit: '次',
         text: (rate.weeks === 1 ? '本周' : '近 ' + rate.weeks + ' 周') + '目标达成率 ' + rate.pct + '%'};
     };
     E.rateTooltip = function (item, days) {
+      if (rolling(item)) return E.rateLabel(item.id, days).text + '。每个已满周期的滚动窗口各计一次';
       if (weekly(item)) {
         var metric = weeklyLookback(item, days);
         return E.rateLabel(item.id, days).text + '；已完成 ' + metric.done + '/' + metric.total + ' 次，按设置的周起始日统计';
@@ -173,13 +248,17 @@
       return '近 ' + days + ' 天里，该做且没请假的日子里完成了 ' + original.itemRate.call(E, item.id, days) + '%';
     };
     E.isDailyMiss = function (item, date) {
-      return date < U.today() && !weekly(item, date) && eligible(item, date) && !E.isDone(item, date) && !(E.isPartial && E.isPartial(item, date));
+      return date < U.today() && !weekly(item, date) && !rolling(item, date) && eligible(item, date) && !E.isDone(item, date) && !(E.isPartial && E.isPartial(item, date));
     };
     E.needsDailyNudge = function (item, date) {
-      return !weekly(item, date) && eligible(item, date) && !E.isDone(item, date);
+      return !weekly(item, date) && !rolling(item, date) && eligible(item, date) && !E.isDone(item, date);
     };
     E.needsHabitReminder = function (item, date) {
       if (!eligible(item, date) || E.isDone(item, date)) return false;
+      if (rolling(item, date)) {
+        var progress = E.rollingProgress(item, date);
+        return !!progress && !progress.ok && !progress.neutral;
+      }
       return !weekly(item, date) || !E.weekProgress(item, date).ok;
     };
     E.weeklyTrend = function (count) {
@@ -208,20 +287,29 @@
     if (X) {
       var oldRateOf = X.rateOf, oldMonth = X.monthReport, oldDots = X.weekDots, oldDetail = X.habitDetail;
       X.rateOf = function (item, days) {
+        if (rolling(item)) return rollingLookback(item, days);
         return weekly(item) ? weeklyLookback(item, days) : oldRateOf.apply(X, arguments);
       };
       X.weekDots = function (id) {
         var result = oldDots.apply(X, arguments), item = find(id);
-        if (!item || !weekly(item)) return result;
+        if (!item) return result;
         return result.map(function (day) {
-          if (day.state !== 'miss') return day;
+          if (day.state !== 'miss' || !(weekly(item, day.date) || rolling(item, day.date))) return day;
           // A flexible weekly plan has no obligation on a particular weekday.
           return Object.assign({}, day, {state: 'rest'});
         });
       };
       X.habitDetail = function (id) {
         var detail = oldDetail.apply(X, arguments), item = find(id);
-        if (!detail || !item || !weekly(item)) return detail;
+        if (!detail || !item) return detail;
+        if (rolling(item)) {
+          var history = itemRange(item, E.bornOn(item) || U.today(), U.today());
+          var allWindows = {done: history.rollingDone || 0, total: history.rollingTotal || 0,
+            pct: percent(history.rollingDone, history.rollingTotal), windows: true};
+          return Object.assign({}, detail, {rate30: rollingLookback(item, 30), rateAll: allWindows, dueCount: allWindows.total,
+            rolling: E.rollingProgress(item, U.today())});
+        }
+        if (!weekly(item)) return detail;
         var all = itemRange(item, E.bornOn(item) || U.today(), U.today());
         return Object.assign({}, detail, {rate30: weeklyLookback(item, 30), rateAll: all, dueCount: all.total});
       };
@@ -288,8 +376,8 @@
       var oldTodayHeader = P.todayHeader;
       P.todayHeader = function () {
         return oldTodayHeader.apply(P, arguments)
-          .replace('aria-label="今日完成率"', 'aria-label="今日打卡率，周目标进度请看回顾"')
-          .replace('<div class="p-progress-line">', '<div class="p-progress-line" title="今日打卡率只统计今天的记录；周目标达成率请看回顾">');
+          .replace('aria-label="今日完成率"', 'aria-label="今日打卡率，滚动或周目标进度请看习惯与回顾"')
+          .replace('<div class="p-progress-line">', '<div class="p-progress-line" title="今日打卡率只统计今天的记录。滚动或周目标进度请看习惯与回顾">');
       };
     }
     function breakdown(from, today) {
@@ -298,6 +386,16 @@
         dates(from, today, function (day) {
           if (E.isDue(item, day) && E.isSkipped(day, item.id)) skipped++;
         });
+        var rollingGoal = E.rollingProgress(item, today);
+        if (rollingGoal) {
+          var windowState = rollingGoal.ok ? '已达标' : rollingGoal.neutral ? '本窗口暂不计入' : '还差 ' + rollingGoal.left + ' 次';
+          return '<div class="line-cell" style="flex-wrap:wrap;gap:8px">' +
+            '<div style="flex:1;min-width:140px;overflow-wrap:anywhere"><strong>' + U.esc(item.name) + '</strong>' +
+            '<p class="muted">最近 ' + rollingGoal.days + ' 天 ' + rollingGoal.done + ' / ' + rollingGoal.target +
+            ' 次 · ' + windowState + '</p><p class="muted">本周打卡 ' + metric.actualDone + ' 次</p></div>' +
+            '<button class="btn sm ghost" data-act="habitdetail" data-id="' + U.esc(item.id) +
+            '" aria-label="查看' + U.esc(item.name) + '详情">查看详情</button></div>';
+        }
         if (!metric.total && !metric.actualDone && !skipped) return '';
         var label = weekly(item, today) ? '周目标：' : '截至今日计划：';
         var state = !metric.total ? '本周暂无计入的计划' : metric.done >= metric.total ? (weekly(item, today) ? '本周目标已达成' : '已过去的计划均已完成') : '本周还在继续';
@@ -309,7 +407,7 @@
           '<button class="btn sm ghost" data-act="habitdetail" data-id="' + U.esc(item.id) + '" aria-label="查看' + U.esc(item.name) + '详情">查看详情</button></div>';
       }).filter(Boolean);
       if (!rows.length) return '';
-      return '<details class="p-chart-card v63-week-breakdown" data-fold="weekbreakdown"' + (P.foldOpen('weekbreakdown', true) ? ' open' : '') + '><summary>本周逐项进度</summary><p class="muted">日计划只计算到今天；周目标覆盖本周，未来日期不会算作漏做。请假与休息不算失败。</p>' + rows.join('') + '</details>';
+      return '<details class="p-chart-card v63-week-breakdown" data-fold="weekbreakdown"' + (P.foldOpen('weekbreakdown', true) ? ' open' : '') + '><summary>本周逐项进度</summary><p class="muted">日计划只计算到今天，周目标覆盖本周，滚动目标包含今天及之前的日期。请假与休息不算失败。</p>' + rows.join('') + '</details>';
     }
     if (P) P.insights = function () {
       var today = U.today(), from = U.weekStartOf(today), span = U.daysBetween(from, today) + 1;
@@ -320,17 +418,26 @@
         if (items().some(function (item) { return eligible(item, day) && E.isDone(item, day); })) active++;
       });
       dates(U.shiftYmd(today, -6), today, function (day) {
-        var value = E.todayRate(day);
-        rows.push({date: day, pct: value.pct, done: value.done, total: value.total});
+        var total = 0, done = 0;
+        E.itemsForDate(day).forEach(function (item) {
+          if (!eligible(item, day)) return;
+          var checked = E.isDone(item, day);
+          if (rolling(item, day) && !checked) return;
+          total++;
+          if (checked) done++;
+        });
+        rows.push({date: day, pct: percent(done, total), done: done, total: total});
       });
       var comparison = previous.total ? '比上周同期' + (delta > 0 ? '提高 ' + delta : delta < 0 ? '下降 ' + Math.abs(delta) : '持平，变化 0') + ' 个百分点' : '积累记录后，可以查看与上周同期的变化';
       var esc = U.esc, icon = function (name) { return '<svg class="p-icon" aria-hidden="true"><use href="assets/icons.svg#' + name + '"></use></svg>'; };
       return '<div class="p-page-heading"><div><h1>进度回顾</h1>' +
-        '<p class="p-intro">日习惯按已过去的应执行日，周习惯按本周目标计算。下方每日打卡率只表示当天记录，周习惯空着一天不代表失约。</p></div>' +
+        '<p class="p-intro">日计划按已过去的应做日统计，周目标按日历周统计。滚动目标单列在逐项进度，实际打卡仍计入本周。</p></div>' +
         '<div class="p-heading-actions"><button class="btn ghost" data-act="printsheet">' + icon('clipboard') + '打印这个月</button>' +
         '<button class="btn ghost" data-act="fixdates">' + icon('calendar-dots') + '查看日历</button></div></div>' +
-        '<div class="p-review-summary"><div><span>本周目标达成率</span><b>' + current.pct + '<small>%</small></b><p>' + comparison + '</p></div>' +
-        '<div><span>本周实际打卡</span><b>' + current.actualDone + '</b><p>本周目标进度 ' + current.done + ' / ' + current.total + ' 次</p></div>' +
+        '<div class="p-review-summary"><div><span>本周目标达成率</span><b>' + (current.total ? current.pct + '<small>%</small>' : '—') + '</b><p>' +
+        (current.total ? comparison : '暂无日计划或周目标') + '</p></div>' +
+        '<div><span>本周实际打卡</span><b>' + current.actualDone + '</b><p>' +
+        (current.total ? '本周目标进度 ' + current.done + ' / ' + current.total + ' 次' : items().some(function (item) { return rolling(item, today); }) ? '滚动进度见逐项回顾' : '暂无目标进度') + '</p></div>' +
         '<div><span>本周有行动的日子</span><b>' + active + '<small> / ' + span + ' 天</small></b><p>至少完成一项计为一天</p></div></div>' +
         '<section class="p-chart-card"><div class="p-card-title"><h3>最近 7 天</h3><span>每日打卡率 · 点击查看当天记录</span></div><div class="p-bars">' +
         rows.map(function (row) {

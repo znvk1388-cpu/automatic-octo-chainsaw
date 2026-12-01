@@ -16,9 +16,9 @@ function fixture(type = 'check', schedule = {type:'daily'}) {
     const attributes = {}, listeners = {};
     return fields[id] = {id,value,dataset:{},hidden:id === 'fErr',style:{},attributes,listeners,
       setAttribute(name,value){attributes[name]=String(value);},getAttribute(name){return attributes[name] ?? null;},removeAttribute(name){delete attributes[name];},
-      addEventListener(name,fn){listeners[name]=fn;},closest(selector){return selector.includes("#fSchedExtra")&&["fSchedN","fSchedDays","fDays"].includes(id)?fields.fSchedExtra:selector.includes("#fGoalFields")&&id==="fTarget"?fields.fGoalFields:selector===".field"?this:null;},insertAdjacentElement(position,el){events.placed.push({anchor:id,position,id:el.id});},focus(){events.focused.push(id);},scrollIntoView(){events.scrolled.push(id);},querySelector(){return null;}};
+      addEventListener(name,fn){listeners[name]=fn;},closest(selector){return selector.includes("#fSchedExtra")&&["fSchedN","fSchedWindow","fSchedDays","fDays"].includes(id)?fields.fSchedExtra:selector.includes("#fGoalFields")&&id==="fTarget"?fields.fGoalFields:selector===".field"?this:null;},insertAdjacentElement(position,el){events.placed.push({anchor:id,position,id:el.id});},focus(){events.focused.push(id);},scrollIntoView(){events.scrolled.push(id);},querySelector(){return null;}};
   }
-  for (const id of ['sheetBody','fName','fSave','fErr','fTarget','fUnit','fRemind','fDep','fWhy','fCue','fSteps','fSchedExtra','fSchedN','fSchedDays','fGoalFields']) node(id);
+  for (const id of ['sheetBody','fName','fSave','fErr','fTarget','fUnit','fRemind','fDep','fWhy','fCue','fSteps','fSchedExtra','fSchedN','fSchedWindow','fSchedDays','fGoalFields']) node(id);
   fields.fName.value = '测试习惯';
   fields.fName.setAttribute('aria-describedby','fNameHint');
   const firstDay = node('firstDay');firstDay.dataset.fd='1';
@@ -139,4 +139,44 @@ test('opening any other sheet releases old habit input and change handlers',()=>
 test('the single error appears beside its field outside replaceable schedule markup',()=>{
  const target=fixture('number');target.fields.fTarget.value='0';target.save();assert.deepEqual(target.events.placed.at(-1),{anchor:'fGoalFields',position:'afterend',id:'fErr'});
  const dates=fixture('check',{type:'yearly'});dates.fields.fSchedDays.value='2-30';dates.save();assert.deepEqual(dates.events.placed.at(-1),{anchor:'fSchedExtra',position:'afterend',id:'fErr'});
+});
+
+
+test('rolling schedule renders the saved window and preserves both parameters on save', () => {
+  const f = fixture('check', {type: 'rolling', n: 4, days: 10});
+  assert.match(f.fields.fSchedExtra.innerHTML, /id="fSchedWindow"[^>]+value="10"/);
+  assert.match(f.fields.fSchedExtra.innerHTML, /id="fSchedN"[^>]+value="4"/);
+  f.fields.fSchedWindow.value = '10';
+  f.fields.fSchedN.value = '4';
+  f.save();
+  assert.equal(f.events.saved.length, 1);
+  assert.deepEqual({...f.events.saved[0].schedule}, {type: 'rolling', n: 4, days: 10});
+});
+
+test('rolling schedule rejects invalid window and counts and clears related errors when edited', () => {
+  for (const [windowDays, count, field] of [
+    ['', '3', 'fSchedWindow'], ['31', '3', 'fSchedWindow'], ['2.5', '1', 'fSchedWindow'],
+    ['7', '', 'fSchedN'], ['7', '8', 'fSchedN'], ['7', '2.5', 'fSchedN'],
+  ]) {
+    const f = fixture('check', {type: 'rolling', n: 3, days: 7});
+    f.fields.fSchedWindow.value = windowDays;
+    f.fields.fSchedN.value = count;
+    f.save();
+    assert.equal(f.events.saved.length, 0);
+    assert.equal(f.events.focused.at(-1), field);
+    assert.equal(f.events.placed.at(-1).anchor, 'fSchedExtra');
+    f.pick('sched', 'daily');
+    assert.equal(f.fields.fErr.hidden, true);
+  }
+  const f = fixture('check', {type: 'rolling', n: 8, days: 7});
+  f.fields.fSchedWindow.value = '7';
+  f.fields.fSchedN.value = '8';
+  f.save();
+  assert.equal(f.fields.fSchedN.getAttribute('aria-invalid'), 'true');
+  f.fields.fSchedWindow.value = '8';
+  f.input('fSchedWindow');
+  assert.equal(f.fields.fErr.hidden, true);
+  assert.equal(f.fields.fSchedN.getAttribute('aria-invalid'), null);
+  f.save();
+  assert.equal(f.events.saved.length, 1);
 });

@@ -99,8 +99,8 @@ test('habit card is wired into menu, offline cache and build metadata', () => {
   assert.ok(index.includes('src/habit-card.js?v=64'), 'index.html loads the habit card module');
   const sw = fs.readFileSync(path.join(root_, 'sw.js'), 'utf8');
   assert.ok(sw.includes('./src/habit-card.js'), 'service worker precaches the module');
-  assert.ok(sw.includes("CACHE_PREFIX + '64.23'"), 'service worker cache is 64.23');
-  assert.ok(source.includes('BUILD_ID:"64.23"'), 'bundle build id is 64.23');
+  assert.ok(sw.includes("CACHE_PREFIX + '64.24'"), 'service worker cache is 64.24');
+  assert.ok(source.includes('BUILD_ID:"64.24"'), 'bundle build id is 64.24');
   const cardModule = fs.readFileSync(path.join(root_, 'src/habit-card.js'), 'utf8');
   assert.ok(cardModule.includes('data-rg-hcard'), 'module wires the menu entry');
   assert.ok(cardModule.includes("dataset.rgHact === 'save'"), 'module wires the save action');

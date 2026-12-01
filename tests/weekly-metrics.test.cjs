@@ -32,6 +32,8 @@ function app(when = [2026, 9, 28, 12]) {
   vm.runInContext(standalone(source.slice(source.indexOf('window.Extra='), source.indexOf('window.Lock='))), context);
   vm.runInContext(standalone(source.slice(source.indexOf('window.Product='), source.indexOf('window.UI='))), context);
   vm.runInContext(standalone(source.slice(source.indexOf('window.Remind='), source.indexOf('window.ICS='))), context);
+  const rollingPath = path.join(__dirname, '../src/rolling-schedule.js');
+  if (fs.existsSync(rollingPath)) vm.runInContext(fs.readFileSync(rollingPath, 'utf8'), context);
   vm.runInContext(patch, context);
   context.notifications=notifications;
   context.loadGrow=()=>vm.runInContext(grow,context);
@@ -408,4 +410,56 @@ test('a weekly goal stays visible for the part of the week before a schedule cha
   assert.equal(week.rows[0].goal?.done,1);
   assert.equal(week.rows[0].goal?.target,2);
   assert.match(weekView.render(week), /周频 1\/2 次/);
+});
+
+
+test('rolling goals cross the week boundary and use the window for positive reminders', () => {
+  const a = app(), h = habit('rolling',{type:'rolling',n:3,days:7});
+  a.setState([h],logsFor(h,['2026-10-23','2026-10-25','2026-10-27']));
+  assert.equal(a.Engine.isDailyMiss(h,'2026-10-26'),false);
+  assert.equal(a.Engine.needsDailyNudge(h,'2026-10-28'),false);
+  assert.equal(a.Engine.needsHabitReminder(h,'2026-10-28'),false);
+  assert.equal(a.Engine.rollingProgress(h,'2026-10-28').done,3);
+  a.setState([h],logsFor(h,['2026-10-21','2026-10-25','2026-10-27']));
+  assert.equal(a.Engine.rollingProgress(h,'2026-10-28').done,2);
+  assert.equal(a.Engine.needsHabitReminder(h,'2026-10-28'),true);
+});
+
+test('rolling reports distinguish window outcomes from actual check-ins', () => {
+  const a = app(), h = habit('rolling',{type:'rolling',n:2,days:3},'2026-10-23');
+  a.setState([h],logsFor(h,['2026-10-23','2026-10-24','2026-10-27']));
+  const result = a.Engine.itemPeriodRate(h,'2026-10-23','2026-10-28');
+  assert.equal(result.rollingDone,1);
+  assert.equal(result.rollingTotal,3, 'warm-up and the unfinished current day are excluded');
+  assert.equal(result.actualDone,3);
+  assert.equal(result.total,0, 'rolling windows do not count as fixed daily goals');
+  assert.equal(a.Engine.itemRate(h.id,30),33);
+  assert.match(a.Engine.rateLabel(h.id,30).text,/窗口达成率 33%/);
+});
+
+test('rolling streak counts closed successful windows and keeps the streak during the open day', () => {
+  const a = app(), h = habit('rolling',{type:'rolling',n:2,days:3},'2026-10-23');
+  a.setState([h],logsFor(h,['2026-10-23','2026-10-24','2026-10-26','2026-10-27']));
+  assert.equal(a.Engine.streakOf(h.id),4);
+  assert.equal(a.Engine.bestStreak(h.id),4);
+  a.setState([h],logsFor(h,['2026-10-23','2026-10-24','2026-10-25']));
+  assert.equal(a.Engine.streakOf(h.id),0);
+  assert.equal(a.Engine.bestStreak(h.id),2);
+});
+
+
+test('switching back to daily keeps rolling history out of daily rates and streak runs', () => {
+  const a = app(), h = habit('rolling',{type:'rolling',n:2,days:3},'2026-10-23');
+  a.setState([h],logsFor(h,['2026-10-23','2026-10-24','2026-10-26','2026-10-27','2026-10-28']));
+  const prior = a.Engine.rollingProgress(h,'2026-10-27');
+  const edit = {schedule:{type:'daily'}};
+  a.HistoryModel.beforeEdit(a.Store.s,h,edit);
+  Object.assign(h,edit);
+  a.HistoryModel.afterEdit(a.Store.s,h);
+  a.Store.rev++;
+  assert.deepEqual(plain(a.Engine.rollingProgress(h,'2026-10-27')),plain(prior));
+  assert.equal(a.Engine.streakOf(h.id),1);
+  assert.equal(a.Engine.bestStreak(h.id),1);
+  assert.equal(a.Engine.dueDaysOf(h.id,30),1);
+  assert.deepEqual(plain(a.Engine.streakRuns(h.id)),[{n:1,from:'2026-10-28',to:'2026-10-28'}]);
 });
