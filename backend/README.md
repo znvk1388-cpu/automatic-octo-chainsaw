@@ -26,8 +26,19 @@ MCP 的 SQL 执行工具**一次只接受一条语句**，所以每个文件按�
 | 空载荷首次推送 | 返回 `revision 1`，`owner_id` 取自 JWT `sub` |
 | 用过期 `revision 0` 再推 | 返回 `conflict: true`，并带回云端权威数据 |
 | 拉取 | 读回同一份载荷与版本号 |
+| 加密信封推送（`rigongyizhu-enc-v1`） | 接受，`revision 2` |
+| 明文缺 `logs`/`notes` 等字段 | 被 `22023 invalid sync payload structure` 拒绝 |
+| 信封缺 `data` | 被 `22023 invalid encrypted envelope` 拒绝 |
 | 不带登录身份调用 | 数据库返回 `28000 unauthenticated` |
 | 清空测试数据后复查 | `heads = 0`、`history = 0` |
+
+## 两种载荷格式
+
+客户端「云端备份加密」默认关闭时上传明文；开启后上传 `rigongyizhu-enc-v1` 信封
+（PBKDF2-SHA256 21 万次迭代 + AES-GCM-256，口令只存本机 localStorage）。
+`rigong_sync_push` 两者都接受，但校验不同：明文查结构完整性，信封查 `data`/`salt`/`iv`/`iter` 是否齐全。
+**服务端在加密模式下只能看到密文**，换设备后需要在客户端输入口令才能解密。
+
 
 原有 4 张旧表（`snapshots` / `media_files` / `rooms` / `room_members`）均为 0 行，本次未做数据迁移。
 

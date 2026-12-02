@@ -3,14 +3,18 @@
 -- 目标环境：WorkBuddy 云服务（PostgREST 兼容层），角色 anon / authenticated
 -- 执行方式：MCP exec_sql 一次只接受一条语句，故本文件按“一条语句一节”组织，
 --          从上到下逐节执行；全部为幂等或 CREATE OR REPLACE，可重复运行。
--- 已验证：2026-12-02 在 wbapp_eH6NLcQs8Anku6XJkJhPSH 上完整执行，
---         并完成 推送 → 过期版本冲突 → 拉取 → 未登录拒绝 四轮实测。
+-- 已验证：2026-12-02 在 wbapp_eH6NLcQs8Anku6XJkJhPSH 上完整执行，实测覆盖
+--         明文推送 → revision 1；过期版本重推 → conflict:true；
+--         拉取 → 原样回读；加密信封推送 → revision 2；
+--         明文缺字段 → 22023；信封缺 data → 22023；未登录 → 28000。
+--         测试行已清理，两张表回落 0 行。
 --
 -- 设计要点
 --   1. 身份只从服务端注入的 JWT claims 取（或平台 auth.uid()），绝不信任客户端传 uid。
 --   2. 写入走 RPC，事务内 FOR UPDATE 行锁 + 版本号比对，实现乐观并发。
 --   3. 表对 authenticated 只给 SELECT，写权限完全收在 SECURITY DEFINER 函数里。
 --   4. 匿名（anon）与未登录一律拒绝，不做任何降级。
+--   5. 明文与端到端加密信封都接受：开启加密后服务端只存密文，看不到内容。
 -- ---------------------------------------------------------------------------
 
 
@@ -110,17 +114,38 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $fn$
 DECLARE
   caller text := public.rigong_sync_uid();
   head public.rigong_sync_heads%ROWTYPE;
+  is_env boolean;
 BEGIN
-  -- 载荷结构校验：多端共用同一协议，字段缺失或超限直接拒绝
   IF p_revision IS NULL OR p_revision < 0 OR p_payload IS NULL
-     OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
-     OR jsonb_typeof(p_payload->'items') IS DISTINCT FROM 'array'
-     OR jsonb_typeof(p_payload->'logs') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(p_payload->'notes') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(p_payload->'settings') IS DISTINCT FROM 'object'
-     OR p_payload #>> '{_sync,version}' IS DISTINCT FROM '1'
-     OR octet_length(p_payload::text) > 10485760 THEN
-    RAISE EXCEPTION 'invalid sync payload or payload exceeds 10 MiB' USING ERRCODE = '22023';
+     OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'invalid sync payload' USING ERRCODE = '22023';
+  END IF;
+
+  -- 两种载荷都要认：
+  --   明文  {items, logs, notes, settings, _sync:{version:1}}
+  --   密文  {format:'rigongyizhu-enc-v1', cipher, kdf, iter, data, salt, iv}
+  -- 客户端开启「云端备份加密」后推上来的是信封，服务端看不到明文内容。
+  is_env := (p_payload->>'format' = 'rigongyizhu-enc-v1');
+
+  IF is_env THEN
+    IF NULLIF(p_payload->>'data', '') IS NULL
+       OR NULLIF(p_payload->>'salt', '') IS NULL
+       OR NULLIF(p_payload->>'iv', '') IS NULL
+       OR NULLIF(p_payload->>'iter', '') IS NULL THEN
+      RAISE EXCEPTION 'invalid encrypted envelope' USING ERRCODE = '22023';
+    END IF;
+  ELSE
+    IF jsonb_typeof(p_payload->'items') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(p_payload->'logs') IS DISTINCT FROM 'object'
+       OR jsonb_typeof(p_payload->'notes') IS DISTINCT FROM 'object'
+       OR jsonb_typeof(p_payload->'settings') IS DISTINCT FROM 'object'
+       OR p_payload #>> '{_sync,version}' IS DISTINCT FROM '1' THEN
+      RAISE EXCEPTION 'invalid sync payload structure' USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  IF octet_length(p_payload::text) > 10485760 THEN
+    RAISE EXCEPTION 'payload exceeds 10 MiB' USING ERRCODE = '22023';
   END IF;
 
   INSERT INTO public.rigong_sync_heads(owner_id) VALUES (caller)
