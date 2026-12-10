@@ -63,10 +63,10 @@
     if (completed) {
       var mark = row.querySelector('.tick svg,.p-tile-done');
       animate(id, group, mark, [
-        {transform: 'scale(.72)', opacity: .45},
-        {transform: 'scale(1.12)', opacity: 1, offset: .55},
+        {transform: 'scale(.84)', opacity: .72},
+        {transform: 'scale(1.07)', opacity: 1, offset: .58},
         {transform: 'scale(1)', opacity: 1}
-      ], 240);
+      ], 200);
       /* 勾勾描画：沿勾的路径画出来，而不是整块淡入。只动 strokeDashoffset，
          结束后清掉内联描边，撤销和再打卡都从干净状态开始。 */
       var path = row.querySelector('.tick svg path');
@@ -82,7 +82,7 @@
           animate(id, group, path, [
             {strokeDashoffset: len},
             {strokeDashoffset: 0}
-          ], 280);
+          ], 230);
         }
       }
       var anchor = row.querySelector('.tick,.p-tile-ring');
@@ -94,8 +94,8 @@
         group.rings.push(ring);
         animate(id, group, ring, [
           {transform: 'scale(.9)', opacity: .5},
-          {transform: 'scale(1.3)', opacity: 0}
-        ], 320);
+          {transform: 'scale(1.24)', opacity: 0}
+        ], 270);
       }
     } else {
       var value = row.querySelector('.stepper .val,.p-tile-num') || row.querySelector('.tick svg,.p-tile-symbol');

@@ -576,3 +576,188 @@ html[data-theme="dark"] {
 .p-tile-rolling { color: var(--txt-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .p-record-hint { margin: 0 0 6px; color: var(--accent); font-weight: 600; font-size: 12.5px; overflow-wrap: anywhere; }
 .rg-hcard-canvas { width: 100%; max-width: 320px; display: block; margin: 0 auto; border-radius: 14px; box-shadow: var(--sh-1); background: var(--bg-2); }
+
+/* Daily check-ins: the summary and list keep separate, compact visual hierarchies. */
+#app:has(#view > .p-today-head) {
+  --today-paper: color-mix(in srgb, var(--accent) 3%, var(--bg));
+  --today-wash: color-mix(in srgb, var(--accent) 7%, var(--card));
+  --today-rule: color-mix(in srgb, var(--accent) 13%, var(--line));
+  background: var(--today-paper);
+}
+
+#app:has(#view > .p-today-head) .topbar {
+  background: var(--today-paper);
+}
+
+#view > .p-today-head {
+  margin: 0 0 4px;
+  padding: 8px 13px 0;
+  border: 1px solid var(--today-rule);
+  border-radius: 16px;
+  background: var(--today-wash);
+}
+
+.p-today-head .p-greet-row {
+  margin-bottom: 3px;
+}
+
+.p-today-head .p-greet {
+  font-size: clamp(21px, 5.5vw, 28px);
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.p-today-head .p-new {
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 1px solid var(--today-rule);
+  background: var(--card);
+  color: var(--accent);
+}
+
+.p-today-head .p-new .p-icon { width: 17px; height: 17px; }
+
+.p-today-head .p-progress-line {
+  min-height: 22px;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.p-today-head .p-pl-track {
+  height: 5px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+
+.p-today-head .p-streak-line {
+  min-height: 44px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+#view:has(> .p-today-head) .v63-focus.is-empty { margin-bottom: 2px; }
+#view:has(> .p-today-head) .p-list-heading { margin-bottom: 4px; }
+#view:has(> .p-today-head) .p-tools { margin-bottom: 8px; }
+#view:has(> .p-today-head) .p-segments { background: var(--bg-2); }
+#view:has(> .p-today-head) .p-segments button { min-height: 44px; }
+#view:has(> .p-today-head) .p-segments button.selected { color: var(--accent); }
+#view:has(> .p-today-head) .p-list-actions { gap: 3px; }
+
+.p-today-head ~ .list {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.p-today-head ~ .list > .hitem:first-child { border-start-start-radius: 13px; border-start-end-radius: 13px; }
+.p-today-head ~ .list > .hitem:last-child { border-end-start-radius: 13px; border-end-end-radius: 13px; border-bottom: 0; }
+.p-today-head ~ .list > .hitem > .h-sw-body {
+  padding: 12px;
+  gap: 9px;
+  background: var(--card);
+}
+
+.p-today-head ~ .list .p-habit-icon {
+  width: 33px;
+  height: 33px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 9%, var(--card));
+}
+
+.p-today-head ~ .list .p-habit-icon .p-icon { width: 19px; height: 19px; }
+.p-today-head ~ .list .h-name { word-break: normal; overflow-wrap: anywhere; }
+.p-today-head ~ .list .h-ctl { gap: 5px; }
+.p-today-head ~ .list .hitem.done > .h-sw-body {
+  background: color-mix(in srgb, var(--ok) 5%, var(--card));
+}
+
+.p-today-head ~ .list .tick:not(.on) {
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  color: var(--accent);
+}
+
+.p-today-head ~ .list .tick.on { color: #fff; }
+.p-today-head ~ .list .tick:focus-visible,
+.p-today-head ~ .list .h-narrow-add:focus-visible,
+.p-today-head ~ .list .stepper button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (max-width: 767px) {
+  #app:has(#view > .p-today-head) .topbar {
+    padding-block: calc(8px + env(safe-area-inset-top, 0px)) 8px;
+  }
+  #view:has(> .p-today-head) { padding-top: 10px; }
+  .p-today-head ~ .list > .hitem > .h-sw-body { padding-inline: 8px; }
+  .p-today-head ~ .list .p-habit-icon { width: 30px; height: 30px; }
+  #view:has(> .p-today-head) .p-segments { padding: 1px; }
+  #view:has(> .p-today-head) .p-list-actions .p-tools-btn { min-width: 44px; min-height: 44px; }
+}
+
+.p-today-head ~ .list .h-ctl .d-val,
+.p-today-head ~ .list .h-ctl .t-chip,
+.p-today-head ~ .list .p-habit-menu { min-width: 44px; min-height: 44px; }
+
+@media (max-width: 389px) {
+  .p-today-head ~ .list > .hitem > .h-sw-body { flex-wrap: nowrap; }
+  .p-today-head ~ .list .h-sw-body > .h-main { min-width: 0; }
+  .p-today-head ~ .list .h-sw-body > .h-ctl,
+  .p-today-head ~ .list .h-sw-body > .p-habit-menu { order: 0; margin-inline-start: 0; }
+}
+
+@media (max-width: 359px) {
+  .p-today-head ~ .list > .hitem > .h-sw-body { padding-inline: 8px; gap: 6px; }
+  .p-today-head ~ .list .p-habit-icon { width: 28px; height: 28px; }
+  .p-today-head ~ .list .h-ctl { gap: 3px; }
+  .p-today-head ~ .list .h-narrow-add { min-width: 44px; min-height: 44px; }
+  .p-today-head ~ .list .h-sw-body:has(.t-chip) {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 44px;
+    grid-template-areas: "icon detail menu" ". controls menu";
+  }
+  .p-today-head ~ .list .h-sw-body:has(.t-chip) > .p-habit-icon { grid-area: icon; align-self: start; }
+  .p-today-head ~ .list .h-sw-body:has(.t-chip) > .h-main { grid-area: detail; }
+  .p-today-head ~ .list .h-sw-body:has(.t-chip) > .h-ctl { grid-area: controls; justify-self: start; }
+  .p-today-head ~ .list .h-sw-body:has(.t-chip) > .p-habit-menu { grid-area: menu; }
+}
+
+@media (min-width: 1120px) {
+  #view:has(> .p-today-head) {
+    display: grid;
+    grid-template-columns: clamp(205px, 22%, 248px) minmax(0, 1fr);
+    column-gap: 22px;
+    align-content: start;
+    max-width: 1100px;
+  }
+
+  #view:has(> .p-today-head) > * { grid-column: 2; min-width: 0; }
+  #view > .p-today-head {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    margin: 0;
+    padding: 11px 13px 1px;
+  }
+
+  #app:has(#view > .p-today-head) .topbar { padding-inline: 28px; }
+  #app:has(#view > .p-today-head) .topbar-inner { max-width: 1044px; padding-inline: 0; }
+  .p-today-head .p-greet { font-size: 24px; }
+  #view:has(> .p-today-head) .v63-focus.is-empty { padding-inline: 4px; }
+}
+
+.tabbar .tab[aria-selected="true"],
+.p-nav-button.active {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #view:has(> .p-today-head) { animation: none; }
+
+  .p-today-head ~ .list .h-sw-body:has(.rg-feedback-ring) {
+    animation: rg-row-confirm 260ms ease-out both;
+  }
+
+  @keyframes rg-row-confirm {
+    from { box-shadow: inset 3px 0 var(--ok); }
+    to { box-shadow: inset 3px 0 transparent; }
+  }
+}
