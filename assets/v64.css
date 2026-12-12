@@ -237,7 +237,7 @@ body:has(#sheet.on) #rgReasonBar{display:none}
   background: color-mix(in srgb, var(--accent) 13%, var(--card));
   color: var(--txt);
 }
-.rg-week-state.miss, .rg-week-state.slip { color: var(--danger); }
+.rg-week-state.slip { color: var(--danger); }
 
 .rg-week-sr {
   position: absolute;
@@ -760,4 +760,169 @@ html[data-theme="dark"] {
     from { box-shadow: inset 3px 0 var(--ok); }
     to { box-shadow: inset 3px 0 transparent; }
   }
+}
+
+/* 64.26 · Weekly history and day editor. */
+.rg-record-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--bg-2);
+}
+.rg-record-nav button,
+.rg-day button,
+.rg-week-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  border-radius: 10px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.rg-record-nav button { flex: 1; padding-inline: 2px; color: var(--txt); white-space: nowrap; }
+.rg-record-nav button:disabled { color: var(--txt-2); opacity: .55; }
+.rg-record-nav button[data-day-week] { color: var(--accent); background: var(--card); }
+.rg-record-nav .p-icon, .rg-day-freeze .p-icon, .rg-day-info .p-icon { width: 16px; height: 16px; }
+.rg-record-nav [data-step-day="-1"] .p-icon { transform: rotate(180deg); }
+.rg-week-view .rg-week-state {
+  font-size: 12px;
+  border-radius: 9px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rg-week-view .rg-week-state.future { background: transparent; color: var(--txt-3); }
+.rg-week-view .rg-week-state.unscheduled { background: transparent; color: var(--txt-2); }
+.rg-week-view .rg-week-state.done,
+.rg-week-view .rg-week-state.mini { font-weight: 650; }
+.rg-week-view .rg-week-day.current { background: var(--accent); color: var(--card); }
+.rg-week-view .rg-week-habit { padding-block: 14px; }
+.rg-week-view .rg-week-habit:last-child { border: 0; }
+.rg-week-view .rg-week-habit-head { flex-wrap: wrap; gap: 3px 8px; }
+.rg-week-view .rg-week-goal { max-width: 100%; }
+.rg-week-view .rg-week-dates {
+  position: sticky;
+  top: 72px;
+  z-index: 2;
+  padding: 5px 0;
+  background: var(--bg);
+}
+.rg-day-summary, .rg-day-freeze, .rg-day-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--txt-2);
+  line-height: 1.6;
+  margin: 0;
+  padding: 9px 2px;
+}
+.rg-day-summary strong { font-variant-numeric: tabular-nums; color: var(--txt); }
+.rg-day-summary progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border: 0;
+  margin-inline-start: 8px;
+  appearance: none;
+  background: var(--bg-2);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rg-day-summary progress::-webkit-progress-bar { background: var(--bg-2); }
+.rg-day-summary progress::-webkit-progress-value { background: var(--ok); border-radius: 10px; }
+.rg-day-summary progress::-moz-progress-bar { background: var(--ok); border-radius: 10px; }
+.rg-day-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin: 8px;
+}
+.rg-day-line { display: flex; align-items: center; gap: 8px; }
+.rg-day-line .p-habit-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.rg-day-line .p-habit-icon .p-icon { width: 20px; height: 20px; }
+.rg-day-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.rg-day-copy h4 { margin: 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: var(--txt); }
+.rg-day-copy p, .rg-day-note {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt-2);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.rg-day-note { padding-inline-start: 42px; margin-top: 6px; }
+.rg-day-row.is-done .p-habit-icon { color: var(--ok); background: var(--ok-soft); }
+.rg-day-row.is-done .rg-day-copy p { color: var(--ok); }
+.rg-day button.rg-day-action {
+  min-width: 56px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+.rg-day button.rg-day-more { min-width: 44px; color: var(--txt-2); margin-left: -5px; }
+.rg-day-more .p-icon { width: 20px; height: 20px; }
+.rg-day button.quiet, .rg-day .is-done button.rg-day-action { background: var(--bg-2); color: var(--txt-2); }
+.rg-day-freeze button { margin-left: auto; }
+.rg-day-options:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.rg-day .rg-day-options button { min-width: 80px; }
+.rg-day-editor {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 14px;
+  background: var(--bg-2);
+  border-radius: 14px;
+  scroll-margin: 12px;
+}
+.rg-day-editor label { color: var(--txt-2); font-size: 13px; overflow-wrap: anywhere; }
+.rg-day-fields { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rg-day-fields button { flex: 1; color: var(--txt); font-size: 14px; }
+.rg-day-fields .input { min-width: 0; width: 0; flex: 1; background: var(--card); font-size: 18px; min-height: 46px; }
+.rg-day-fields [data-fill-goal] { flex: none; color: var(--accent); }
+.rg-day-fields [data-save-value] { background: var(--accent); color: var(--card); }
+.rg-day-error { margin: 0; font-size: 13px; color: var(--danger); }
+.rg-day-error:empty { display: none; }
+.rg-day :focus-visible, .rg-week-view button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rg-day-row.is-target:focus { background: var(--accent-soft); border-radius: 12px; }
+.rg-day button:active:not(:disabled), .rg-week-view button:active:not(:disabled) { filter: brightness(.92); }
+@media (prefers-reduced-motion: no-preference) {
+  .rg-day button, .rg-week-view button { transition: transform .13s ease-out, background-color .15s ease; }
+  .rg-day button:active:not(:disabled), .rg-week-view button:active:not(:disabled) { transform: scale(.96); }
+  .rg-day.is-new-day, .rg-day-editor, .rg-day-options:not([hidden]) { animation: rg-record-in .16s ease-out; }
+  @keyframes rg-record-in { from { transform: translateY(-4px); opacity: .5; } to { transform: translateY(0); opacity: 1; } }
+}
+@media (max-width: 370px) {
+  .rg-day .rg-record-nav .p-icon { display: none; }
+  .rg-day-line { gap: 5px; }
+  .rg-day-line .p-habit-icon { width: 28px; height: 30px; }
+  .rg-day-note { padding-left: 33px; }
+  .rg-week-view .rg-week-columns { gap: 2px; }
+}
+@media (min-width: 720px) {
+  .rg-day-line { gap: 14px; }
+  .rg-day-note { padding-left: 48px; }
+  .rg-day button.rg-day-action { min-width: 76px; }
+  .rg-day-editor { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  .rg-day-editor label, .rg-day-error { grid-column: 1 / -1; }
+  .rg-day-editor .rg-day-fields:last-child { grid-column: 2; grid-row: 2; }
+  .rg-day-error { grid-row: 3; }
 }

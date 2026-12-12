@@ -463,3 +463,94 @@ test('switching back to daily keeps rolling history out of daily rates and strea
   assert.equal(a.Engine.dueDaysOf(h.id,30),1);
   assert.deepEqual(plain(a.Engine.streakRuns(h.id)),[{n:1,from:'2026-10-28',to:'2026-10-28'}]);
 });
+
+test('漏打提醒指向漏记当天，保留独立的补录昨天入口', () => {
+  const a = app();
+  const h = habit();
+  a.setState([h], logsFor(h, ['2026-10-24', '2026-10-25', '2026-10-27']));
+  assert.equal(a.Extra.breakInfo().date, '2026-10-26');
+  assert.ok(source.includes('data-act="openday" data-d="\'+t.date+\'">补录那天'));
+  assert.match(source, /slim-tip" data-act="fixyesterday"/);
+  assert.doesNotMatch(source, /e>=30\?"不限"/);
+});
+
+test('周记录按当周规则跨年翻阅，可点已过去的格子，不能进入未来', () => {
+  const a = app([2027, 0, 3, 12]);
+  const h = habit('walk', {type:'timesPerWeek', n:3});
+  a.setState([h], logsFor(h, ['2026-12-21','2026-12-23','2026-12-28']));
+  const view = require('../src/week-view.js')(a);
+  const past = view.build('2026-12-26');
+  assert.equal(past.days[0], '2026-12-21');
+  assert.equal(past.rows[0].goal.done, 2);
+  assert.doesNotMatch(view.render(past), /本周 2\/3/);
+  assert.match(view.render(past), /data-date="2026-12-23" data-habit="walk"/);
+  assert.equal(view.build('2027-01-10').days[0], '2026-12-28');
+});
+
+test('按历史单位和目标补录，允许小数与超额，保留备注和其它日期', () => {
+  const a = app(), h = {...habit(), type:'number', target:12, unit:'杯'};
+  a.setState([h], {'2026-10-27':{habit:{v:3,d:false,note:'晚饭后',_plan:{type:'number',unit:'页',target:8}}}});
+  const panel = require('../src/day-records.js')(a);
+  const yesterday = '2026-10-27';
+  assert.match(panel.render(yesterday), /3 \/ 8 页/);
+  panel.saveAmount(yesterday, h.id, '5.5');
+  assert.equal(a.Engine.getLog(yesterday,h.id).v, 5.5);
+  assert.equal(a.Engine.isDone(h,yesterday),false);
+  panel.saveAmount(yesterday, h.id, '9');
+  assert.equal(a.Engine.isDone(h,yesterday),true);
+  assert.equal(a.Engine.getLog(yesterday,h.id)._plan.target,8);
+  assert.equal(a.Engine.noteOf(h.id,yesterday),'晚饭后');
+  assert.equal(a.Engine.getLog(a.U.today(),h.id),null);
+  panel.saveAmount(yesterday,h.id,'0');
+  assert.equal(a.Engine.isDone(h,yesterday),false);
+});
+
+test('超期和未来日期、请假、子步骤及错误输入都不能写入数值', () => {
+  const a=app(), h={...habit(),type:'duration',target:30,unit:'分钟'};
+  a.setState([h, {...habit('steps'),type:'number',steps:['a','b']}], {'2026-10-26':{habit:{s:1}}});
+  const panel = require('../src/day-records.js')(a);
+  const before = plain(a.Store.s);
+  assert.doesNotMatch(panel.render('2026-10-24'), /data-act=|data-edit-value/);
+  assert.match(panel.render('2026-10-24'), /只读/);
+  for (const day of ['2026-10-24','2026-10-29','2026-10-26','2026-02-31','abc']) {
+    assert.throws(()=>panel.saveAmount(day,h.id,'20'));
+  }
+  for (const text of ['', '-1','2.345','1e3','Infinity','20分钟']) {
+    assert.throws(()=>panel.saveAmount('2026-10-27',h.id,text));
+  }
+  assert.throws(()=>panel.saveAmount('2026-10-27','steps','1'));
+  assert.deepEqual(plain(a.Store.s),before);
+  panel.saveAmount('2026-10-25',h.id,'12');
+  assert.match(panel.render('2026-10-25'), /12 \/ 30 分钟/);
+});
+
+test('历史面板尊重创建和归档时间，转义名称、单位和备注', () => {
+  const a=app(), h={...habit(),name:'<img>',type:'number',unit:'<svg>',target:4,archived:true};
+  h.planHistory=[{from:'2026-10-01',rule:{archived:false}},{from:'2026-10-28',rule:{archived:true}}];
+  a.setState([h,{...habit('new',{type:'daily'},'2026-10-28'),name:'今天新增'}],
+    {'2026-10-27':{habit:{v:1,d:false,note:'<script>'}}});
+  const panel = require('../src/day-records.js')(a);
+  const html = panel.render('2026-10-27');
+  assert.match(html,/&lt;img&gt;/);
+  assert.match(html,/&lt;svg&gt;/);
+  assert.match(html,/&lt;script&gt;/);
+  assert.doesNotMatch(html,/今天新增|<img>|<script>/);
+  assert.doesNotMatch(panel.render(a.U.today()),/&lt;img&gt;/);
+});
+
+test('原值保存不改动轻量完成、旧版完成判定或空白记录', () => {
+  const a = app();
+  const h = {...habit(), type:'number', target:8, unit:'杯'};
+  a.setState([h], {
+    '2026-10-27':{habit:{mini:1, v:0, d:true}},
+    '2026-10-26':{habit:{v:4, d:true, note:'老目标'}},
+  });
+  const before = plain(a.Store.s);
+  const panel = require('../src/day-records.js')(a);
+  panel.saveAmount('2026-10-27', h.id, '0');
+  panel.saveAmount('2026-10-26', h.id, '4.00');
+  panel.saveAmount('2026-10-25', h.id, '0');
+  assert.deepEqual(plain(a.Store.s), before);
+  assert.equal(a.Engine.isDone(h, '2026-10-27'), true);
+  assert.equal(a.Engine.isDone(h, '2026-10-26'), true);
+});

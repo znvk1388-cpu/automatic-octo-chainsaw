@@ -16,6 +16,7 @@
     if (!engine.isAlive(item, day)) return 'unscheduled';
     if (engine.isSkipped(day, item.id)) return 'skip';
     const plan = engine.itemAtDate(item, day);
+    if (plan.archived) return 'unscheduled';
     if (plan.type === 'avoid' && engine.slipped(item, day)) return 'slip';
     if (engine.isDone(item, day)) return engine.getLog(day, item.id)?.mini ? 'mini' : 'done';
     if (engine.progress(item, day) > 0) return 'partial';
@@ -26,15 +27,18 @@
     return day === today ? 'today' : 'miss';
   }
 
-  function build() {
+  function build(anchor) {
     const {U, Engine, Store} = root;
     const today = U.today();
-    const start = U.weekStartOf(today);
+    const start = U.weekStartOf(anchor && anchor < today ? anchor : today);
     const days = Array.from({length:7}, (_, index) => U.shiftYmd(start, index));
     const freezes = Store.s.freezes || {};
     const elapsedDays = days.filter(day => day <= today).reverse();
-    const rows = Engine.sorted().map(item => {
+    const activeOn = (item, day) => Engine.isAlive(item, day) && !Engine.itemAtDate(item, day).archived;
+    const items = Store.s.items.filter(item => !item.deleted && elapsedDays.some(day => activeOn(item, day)));
+    const rows = items.sort((a, b) => (a.sort || 0) - (b.sort || 0)).map(item => {
       const goalDay = elapsedDays.find(day => {
+        if (!activeOn(item, day)) return false;
         const type = Engine.itemAtDate(item, day).schedule?.type;
         return type === 'timesPerWeek' || type === 'rolling';
       });
@@ -43,6 +47,7 @@
       if (goalType === 'rolling') goal = Engine.rollingProgress?.(item, goalDay) || null;
       else if (goalType === 'timesPerWeek') goal = Engine.weekProgress(item, goalDay);
       return {
+        id: item.id,
         name: item.name,
         goal,
         goalType,
@@ -78,24 +83,51 @@
         }
         goal = '<span class="rg-week-goal">' + U.esc(label) + row.goal.done + '/' + row.goal.target + ' 次</span>';
       }
-      const states = row.states.map((state, index) =>
-        '<span class="rg-week-state ' + state + '"><span aria-hidden="true">' + labels[state] +
-        '</span><span class="rg-week-sr">' + U.esc(U.prettyDate(week.days[index]) + ' ' + labels[state]) +
-        '</span></span>').join('');
+      const states = row.states.map((state, index) => {
+        const day = week.days[index];
+        const label = U.esc(row.name + '，' + U.prettyDate(day) + '，' + labels[state]);
+        if (state === 'future' || state === 'unscheduled') {
+          return '<span class="rg-week-state ' + state + '"><span aria-hidden="true">' + labels[state] +
+            '</span><span class="rg-week-sr">' + label + '</span></span>';
+        }
+        return '<button type="button" class="rg-week-state ' + state + '" data-date="' + day +
+          '" data-habit="' + U.esc(row.id) + '" aria-label="' + label + '">' + labels[state] + '</button>';
+      }).join('');
       return '<section class="rg-week-habit"><div class="rg-week-habit-head"><h4>' + U.esc(row.name) +
         '</h4>' + goal + '</div><div class="rg-week-columns">' + states + '</div></section>';
     }).join('');
 
-    return '<div class="rg-week-view"><p class="rg-week-hint">' + shortDate(week.days[0]) + ' 至 ' +
-      shortDate(week.days[6]) + ' · 点击日期查看或补录</p><div class="rg-week-columns">' +
-      dates + '</div>' + (rows || '<p class="rg-week-empty">还没有习惯。添加一个习惯后，这里会显示本周记录。</p>') +
-      '</div>';
+    const current = week.days.includes(week.today);
+    const locked = current ? ' disabled' : '';
+    return '<div class="rg-week-view" data-start="' + week.days[0] + '">' +
+      '<nav class="rg-record-nav" aria-label="选择周">' +
+      '<button type="button" data-week-shift="-1">上一周</button>' +
+      '<button type="button" data-week-shift="0"' + locked + '>本周</button>' +
+      '<button type="button" data-week-shift="1"' + locked + '>下一周</button></nav>' +
+      '<div class="rg-week-columns rg-week-dates">' + dates + '</div>' +
+      (rows || '<p class="rg-week-empty">这一周还没有习惯记录。</p>') + '</div>';
+  }
+
+  function open(anchor) {
+    const {U, UI} = root;
+    const week = build(anchor);
+    const [start, end] = [week.days[0], week.days[6]];
+    const label = day => (day.slice(0,4) === week.today.slice(0,4) ? '' : day.slice(0,4) + '/') +
+      (U.parseYmd(day).getMonth() + 1) + '/' + U.parseYmd(day).getDate();
+    UI.sheet((week.days.includes(week.today) ? '本周' : '周记录') + ' · ' + label(start) + ' – ' + label(end), render(week));
   }
 
   function install() {
     root.document.addEventListener('click', event => {
-      if (!event.target.closest('[data-week-records]')) return;
-      root.UI.sheet('本周记录', render());
+      const button = event.target.closest('[data-week-records], [data-week-shift], button.rg-week-state');
+      if (!button) return;
+      if (button.hasAttribute('data-week-records')) return open(button.dataset.weekDate);
+      if (button.hasAttribute('data-week-shift')) {
+        const step = Number(button.dataset.weekShift);
+        const first = button.closest('.rg-week-view').dataset.start;
+        return open(step ? root.U.shiftYmd(first, step * 7) : root.U.today());
+      }
+      root.UI.openDayPanel(button.dataset.date, button.dataset.habit);
     });
   }
 
